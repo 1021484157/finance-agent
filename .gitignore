@@ -1,0 +1,21 @@
+# 本地环境、凭据及运行状态
+.env
+.env.*
+.ENV
+.ENV.*
+.venv/
+.proxy-venv/
+__pycache__/
+*.pyc
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.pem
+*.key
+credentials.json
+/data/
+/runs/
+/tmp/
+/build/
+/dist/

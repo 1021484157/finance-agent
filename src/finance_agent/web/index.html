@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人 A 股助手</title>
+  <link rel="icon" href="data:,">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="cards.css">
+  <script defer src="advisor-markdown.js"></script>
+  <script defer src="advisor.js"></script>
+</head>
+<body data-sage-page="chat">
+    <aside id="app-sidebar" class="app-sidebar" aria-label="主导航与会话">
+      <button id="reset" type="button">新对话</button>
+      <button id="open-memory" type="button">我的持仓</button>
+      <section class="chat-sidebar" aria-label="聊天历史">
+      <h2>最近对话</h2>
+      <p id="history-note" role="status"></p>
+      <ul id="chat-list"></ul>
+      <details id="deleted-chats" hidden>
+        <summary>最近删除</summary>
+        <ul id="deleted-chat-list"></ul>
+      </details>
+      </section>
+    </aside>
+  <div class="page-body workspace">
+    <main class="main">
+      <div class="sage-toolbar">
+        <h1 id="chat-title">新对话</h1>
+        <small id="focus-preview"></small>
+        <button id="toggle-inspector" class="sage-icon" type="button" aria-controls="inspector"
+                aria-label="会话调试" title="会话调试" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4m4 0h8M4 17h9m4 0h3"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+        </button>
+      </div>
+      <a id="branch-origin" hidden>返回原对话</a>
+      <div id="conversation" class="conversation" tabindex="0" aria-label="对话">
+        <section id="welcome" class="welcome">
+          <div class="welcome-logo" aria-hidden="true"></div>
+          <h2>今天想研究什么？</h2>
+          <div id="capabilities" class="capabilities" aria-label="问题示例">
+            <button type="button" data-draft="生益科技最近一个交易日的收盘价、最高价和最低价是多少？注明日期和来源。">查一下生益科技最近一个交易日的行情</button>
+            <button type="button" data-draft="结合我已确认的持仓和可卖股数，帮我为【股票】拟一份减仓计划，列出触发条件和有效期。">结合我的持仓，拟一份减仓计划</button>
+            <button type="button" data-draft="@深度搜索 对比生益科技最近两份年报的经营活动现金流量净额，列出原文和页码。">读两份年报，对比经营现金流并标出页码</button>
+          </div>
+        </section>
+        <div id="turns" role="log" aria-label="聊天消息"></div>
+        <section id="public-topics" aria-label="本会话公开专题" hidden></section>
+      </div>
+      <footer class="composer">
+        <small id="attachment-note" role="status"></small>
+        <form id="chat-form">
+          <div class="attachment-bar">
+            <label for="attachment" title="添加 PDF">
+              <span class="sr-only">添加 PDF</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12 20a6.5 6.5 0 0 1-9-9l9-9a4.2 4.2 0 0 1 6 6l-9 9a2 2 0 1 1-3-3l8-8"/></svg>
+            </label>
+            <input id="attachment" type="file" accept="application/pdf,.pdf" class="sr-only">
+          </div>
+          <label class="sr-only" for="question">输入问题</label>
+          <div class="composer-field">
+            <input id="question" name="question" placeholder="输入消息，或键入 @ 选择功能…"
+                   maxlength="300" autocomplete="off" role="combobox" aria-autocomplete="list"
+                   aria-controls="mention-menu" aria-expanded="false" required>
+            <div id="mention-menu" class="mention-menu" role="listbox" aria-label="可调用的功能" hidden>
+              <div id="mention-research" role="option" aria-selected="true">
+                <strong>深度搜索</strong>
+                <small>先确认专题，再收集公开资料和原文引用</small>
+              </div>
+            </div>
+          </div>
+          <button class="primary" type="submit" aria-label="发送" title="发送">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+          </button>
+        </form>
+        <small id="composer-note"></small>
+      </footer>
+    </main>
+    <aside id="inspector" class="inspector" aria-label="当前会话调试" hidden>
+      <h2>会话状态与调试</h2>
+      <section id="usage-panel" aria-labelledby="usage-title" hidden>
+        <h3 id="usage-title">当前会话费用</h3>
+        <dl id="usage-total" class="facts" aria-live="polite"></dl>
+        <details id="usage-detail" class="sources" hidden>
+          <summary>逐轮用量与费用</summary>
+          <ol id="usage-turns" class="usage-turns"></ol>
+        </details>
+      </section>
+      <section id="task-panel" aria-labelledby="task-title" hidden>
+        <h3 id="task-title">策略任务</h3>
+        <ol id="task-list" class="usage-turns" aria-live="polite"></ol>
+      </section>
+      <dl id="debug" class="facts"></dl>
+      <p><a id="chat-trace-link" target="_blank" rel="noopener noreferrer" hidden>查看整段会话 Trace</a></p>
+      <p id="proxy-chat-filter" hidden></p>
+      <a id="trace-link" target="_blank" rel="noopener noreferrer" hidden>查看本轮 LiteLLM 日志</a>
+    </aside>
+  </div>
+  <dialog id="edit-message-dialog" aria-labelledby="edit-message-title" aria-describedby="edit-message-note">
+    <form id="edit-message-form">
+      <h2 id="edit-message-title"><label for="edit-message">编辑消息</label></h2>
+      <textarea id="edit-message" rows="4" maxlength="300" required autofocus></textarea>
+      <p id="edit-message-note">发送后将新建对话，保留这句之前的问答。待办、附件与确认卡留在原对话。账户与 Wiki 不回滚。</p>
+      <small id="edit-status" role="status"></small>
+      <div class="dialog-actions">
+        <button id="edit-cancel" type="button" class="quiet">取消</button>
+        <button id="edit-send" type="submit" class="primary">保存并发送</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="chat-delete-dialog" class="chat-delete-dialog" aria-labelledby="chat-delete-title">
+    <form method="dialog">
+      <h2 id="chat-delete-title">删除这条对话？</h2>
+      <p id="chat-delete-name"></p>
+      <p>对话会移入「最近删除」，可以恢复。调试日志、持仓和研究记忆仍保存在本机。</p>
+      <div class="dialog-actions">
+        <button class="quiet" value="cancel" autofocus>取消</button>
+        <button class="primary" value="trash">移入最近删除</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="memory-dialog" class="memory-dialog" aria-labelledby="memory-title">
+    <header class="dialog-header"><h2 id="memory-title">个人账户与记忆</h2>
+      <button id="close-memory" class="quiet" type="button">关闭</button></header>
+    <div id="memory-tabs" class="memory-tabs" role="tablist" aria-label="投资记忆栏目">
+      <button id="tab-wiki" type="button" role="tab" aria-controls="panel-wiki" aria-selected="true" data-memory-tab="wiki">研究 Wiki</button>
+      <button id="tab-positions" type="button" role="tab" aria-controls="panel-positions" aria-selected="false" tabindex="-1" data-memory-tab="positions">持仓</button>
+      <button id="tab-notes" type="button" role="tab" aria-controls="panel-notes" aria-selected="false" tabindex="-1" data-memory-tab="notes">偏好与笔记</button>
+    </div>
+    <section id="panel-wiki" role="tabpanel" aria-labelledby="tab-wiki">
+      <div class="wiki-toolbar">
+        <label class="sr-only" for="wiki-filter">搜索研究资料</label>
+        <input id="wiki-filter" type="search" placeholder="搜索股票、报告标题或日期">
+        <a href="/api/wiki/index.html" target="_blank" rel="noopener noreferrer">打开完整 Wiki</a>
+      </div>
+      <p id="wiki-status" class="wiki-status" role="status"></p>
+      <div class="wiki-layout">
+        <nav id="wiki-list" aria-label="已保存的研究原件"></nav>
+        <article id="wiki-detail" aria-live="polite"></article>
+      </div>
+    </section>
+    <section id="panel-positions" role="tabpanel" aria-labelledby="tab-positions" hidden>
+    <div id="position-list"></div>
+    <form id="account-form" class="memory-form">
+      <h3>证券账户资金</h3>
+      <label for="account-assets">总资产（元）</label>
+      <input id="account-assets" inputmode="decimal">
+      <label for="account-cash">券商可用现金（元）</label>
+      <input id="account-cash" inputmode="decimal">
+      <button type="submit" class="quiet">保存账户资金</button>
+      <p id="account-status" role="status"></p>
+    </form>
+    <form id="position-form" class="memory-form">
+      <h3>持仓</h3>
+      <small>空仓填 0 股。持仓会在你询问对应股票的操作建议时提供给模型。</small>
+      <label for="position-symbol">股票名称或代码</label>
+      <input id="position-symbol" maxlength="40" required>
+      <label for="position-quantity">当前持仓股数</label>
+      <input id="position-quantity" type="number" min="0" step="1" required>
+      <details class="sources">
+        <summary>补充成本和可卖量（可选）</summary>
+        <div class="memory-form">
+          <label for="position-cost">持仓成本（元/股）</label>
+          <input id="position-cost" inputmode="decimal">
+          <label for="position-sellable">当前可卖股数</label>
+          <input id="position-sellable" type="number" min="0" step="1">
+        </div>
+      </details>
+      <button type="submit" class="quiet">保存持仓</button>
+      <p id="position-status" role="status"></p>
+    </form>
+      <h3>成交复盘</h3>
+      <div id="trade-review-list"></div>
+    </section>
+    <section id="panel-notes" role="tabpanel" aria-labelledby="tab-notes" hidden>
+    <form id="preference-form" class="memory-form">
+      <label for="preference">投资风格与偏好</label>
+      <textarea id="preference" maxlength="400" rows="3" placeholder="例如偏中期，关注财务质量。"></textarea>
+      <label class="checkbox"><input id="use-preference" type="checkbox"> 在对话中提供这些偏好</label>
+      <button type="submit" class="quiet">保存偏好</button>
+    </form>
+    <form id="note-form" class="memory-form">
+      <h3>主题笔记</h3>
+      <label for="note-kind">类别</label>
+      <select id="note-kind"><option value="research">研究记录</option><option value="insight">经验总结</option></select>
+      <label for="note-title">标题</label>
+      <input id="note-title" maxlength="60" required>
+      <label for="note-text">摘要和出处</label>
+      <textarea id="note-text" maxlength="1000" rows="3" required></textarea>
+      <label for="note-until">有效至（可选）</label>
+      <input id="note-until" type="date">
+      <button type="submit" class="quiet">保存笔记</button>
+    </form>
+    <p id="memory-status" role="status"></p>
+    <div id="memory-list"></div>
+    </section>
+  </dialog>
+</body>
+</html>

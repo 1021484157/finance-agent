@@ -1,0 +1,130 @@
+/* 回测在独立账户下切换交易日。断点跟随可用内容宽度，侧栏收放后无需手动刷新。 */
+#paper-main {
+  --basis: #9a713f;
+  container-type: inline-size;
+  max-width: 940px;
+  padding: 20px clamp(16px, 4vw, 46px) 32px;
+  margin: 0 auto;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+html[data-appearance="dark"] #paper-main { --basis: #ddbc94; }
+#paper-main [hidden] { display: none !important; }
+#paper-main :is(h1,h2,h3,p,figure) { margin: 0; }
+#paper-main h1 { font-size: clamp(21px, 4cqi, 26px); font-weight: 600; line-height: 1.45; }
+#paper-main h2 { font-size: 17px; line-height: 1.45; font-weight: 600; margin-bottom: 12px; }
+#paper-main h3 { font-size: 15px; line-height: 1.5; font-weight: 600; margin: 12px 0 6px; }
+#paper-main p { margin-block: 7px; white-space: pre-wrap; line-height: 1.8; }
+#paper-main small { display: block; color: var(--sub); font-size: 12px; line-height: 1.75; }
+#paper-main a { color: var(--accent); text-decoration: none; text-underline-offset: 3px; }
+#paper-main a:hover { text-decoration: underline; }
+#paper-main svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#paper-main :is(select, input, button) { font: inherit; color: inherit; min-width: 0; max-width: 100%; }
+#paper-main :is(select, input[type="number"],button) {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  min-height: 36px;
+  line-height: 1.5;
+}
+#paper-main :is(select,button,summary,input[type="range"]) { cursor: pointer; }
+#paper-main button { font-size: 13px; }
+#paper-main button:disabled { opacity: .38; cursor: default; }
+#paper-main :is(button:hover:not(:disabled),button[aria-pressed="true"]) { background: var(--soft); color: var(--accent); }
+#paper-main button[aria-pressed="true"] { font-weight: 600; }
+#paper-main .primary { background: var(--action); color: var(--on); border-color: var(--action); }
+#paper-main button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--action) 92%, var(--paper)); color: var(--on); }
+#paper-main #message:not(:empty) { border-radius: 10px; background: var(--tone); color: var(--danger); margin-bottom: 13px; padding: 10px 14px; }
+#paper-main #empty { text-align: center; padding: clamp(50px, 16cqi, 160px) 0; }
+#paper-main #empty svg { width: 42px; height: 42px; color: var(--accent); margin-bottom: 16px; }
+#paper-main #empty p { color: var(--sub); margin: 9px 0 24px; }
+#paper-main #first { padding: 10px 22px; }
+#paper-main #independent { text-align: center; margin-top: 26px; }
+#paper-main #setup {
+  color: var(--ink);
+  background: var(--paper);
+  width: min(440px, 94vw);
+  margin: auto;
+  padding: clamp(17px, 4vw, 27px);
+  border: 1px solid var(--hair);
+  border-radius: 20px;
+}
+#paper-main #setup::backdrop { background: rgb(12 23 18 / 42%); }
+#paper-main #setup label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; margin: 18px 0 6px; }
+#paper-main #setup p { color: var(--sub); font-size: 13px; }
+#paper-main .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+#paper-main .actions button { padding-inline: 17px; }
+#paper-main :is(.heading,.heading>div,.archives) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+#paper-main .heading { justify-content: space-between; }
+#paper-main #status { font-size: 12px; color: var(--accent); background: var(--tone); border-radius: 7px; padding: 2px 8px; }
+#paper-main .accounts { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--sub); }
+#paper-main .accounts select { color: var(--ink); flex: 0 1 auto; white-space: nowrap; text-overflow: ellipsis; }
+#paper-main #progress { margin-top: 7px; }
+#paper-main .time { display: flex; align-items: center; gap: 16px; border-block: 1px solid var(--hair); margin: 20px 0 6px; padding-block: 7px; }
+#paper-main .stepper { display: flex; align-items: center; gap: 6px; }
+#paper-main .stepper button { display: grid; place-items: center; border: 0; background: transparent; width: 36px; padding: 0; }
+#paper-main #asof { text-align: center; min-width: 94px; font-size: 14px; font-weight: 550; }
+#paper-main #slider { min-width: 72px; flex: 1; accent-color: var(--accent); background: transparent; margin: 0; }
+#paper-main #export { white-space: nowrap; font-size: 13px; }
+#paper-main nav { display: flex; align-items: center; gap: 4px; margin-block: 20px; flex-wrap: wrap; }
+#paper-main nav button { color: var(--sub); background: transparent; border: 0; padding-inline: clamp(10px, 3cqi, 18px); }
+#paper-main .metrics { display: grid; grid-template-columns: 1.18fr 1fr 1fr; border-bottom: 1px solid var(--hair); padding-bottom: 19px; margin-bottom: 19px; }
+#paper-main .metric { min-width: 0; padding-inline-end: 5px; }
+#paper-main .metric + .metric { border-inline-start: 1px solid var(--hair); padding-inline-start: clamp(10px, 4cqi, 32px); }
+#paper-main .metric b {
+  display: block;
+  font: 500 clamp(21px, 5cqi, 33px)/1.3 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums lining-nums;
+  margin-top: 4px;
+}
+#paper-main .metric:first-child b { color: var(--accent); }
+#paper-main figcaption { display: flex; flex-wrap: wrap; gap: 6px 19px; font-size: 12px; color: var(--sub); }
+#paper-main figcaption span { display: inline-flex; gap: 7px; align-items: center; }
+#paper-main figcaption span::before { content: ""; width: 20px; border-top: 2px solid var(--accent); }
+#paper-main figcaption span:last-child::before { border-top: 2px dashed var(--basis); }
+#paper-main canvas { width: 100%; height: clamp(188px, 36cqi, 272px); display: block; margin-top: 7px; }
+#paper-main #difference { margin-top: 16px; font-weight: 550; }
+#paper-main #balance { grid-template-columns: 1.15fr .9fr 1fr 1fr; }
+#paper-main #balance b { font-family: inherit; font-size: clamp(14px, 2.7cqi, 18px); font-weight: 550; line-height: 1.4; }
+#paper-main .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px; align-items: start; }
+#paper-main #events { max-height: 32rem; overflow-y: auto; }
+#paper-main .event { width: 100%; border: none; background: transparent; padding: 10px; text-align: left; margin-bottom: 3px; }
+#paper-main .event small { margin-top: 3px; font-weight: 400; }
+#paper-main :is(#detail,#review-list article) {
+  min-width: 0; padding: clamp(13px, 3cqi, 24px);
+  background: var(--field); border: 1px solid var(--hair); border-radius: 16px;
+}
+#paper-main #review-list article { margin-top: 15px; scroll-margin-top: 80px; }
+#paper-main #review-list article > h3:first-child { margin-top: 0; }
+#paper-main #review-list a { display: inline-block; font-size: 13px; margin-inline-end: 8px; }
+#paper-main #review-list button { margin: 5px 6px 0 0; }
+#paper-main details { margin-top: 12px; border-top: 1px solid var(--hair); padding-top: 10px; font-size: 13px; }
+#paper-main summary { padding-block: 4px; color: var(--accent); }
+#paper-main details[open] > summary { font-weight: 550; }
+#paper-main details a { font-size: 12px; }
+@container (max-width: 640px) {
+  #paper-main .accounts select { flex: 1; }
+  #paper-main .split { grid-template-columns: minmax(0, 1fr); }
+  #paper-main #events { max-height: 14rem; }
+  #paper-main #balance { grid-template-columns: 1fr 1fr; row-gap: 16px; }
+  #paper-main #balance .metric:nth-child(3) { border: 0; padding-inline-start: 0; }
+}
+@container (max-width: 520px) {
+  #paper-main .time { flex-wrap: wrap; row-gap: 2px; justify-content: space-between; }
+  #paper-main #slider { order: 3; flex-basis: 100%; min-height: 28px; }
+  #paper-main #asof { min-width: 82px; font-size: 13px; }
+  #paper-main .stepper { gap: 0; }
+  #paper-main #export { font-size: 12px; }
+  #paper-main #metrics { grid-template-columns: 1fr 1fr; gap: 12px 0; }
+  #paper-main #metrics .metric:first-child { grid-column: 1 / -1; }
+  #paper-main #metrics .metric:first-child b { font-size: 29px; }
+  #paper-main #metrics .metric:nth-child(2) { border: 0; padding-inline-start: 0; }
+  #paper-main .accounts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media (pointer: coarse) {
+  #paper-main :is(button,select,summary,input[type="range"],input[type="number"]) { min-height: 44px; }
+  #paper-main .stepper button { width: 44px; }
+  #paper-main #setup :is(select,input) { font-size: 16px; }
+}

@@ -1,0 +1,126 @@
+/* 条件策略、证据预览和本轮回执。颜色跟随公共主题，卡片按实际可用宽度排版。 */
+.position-cards {
+  container-type: inline-size;
+  min-width: 0; margin: 14px 0;
+  font-variant-numeric: tabular-nums;
+}
+.strategy-order {
+  border: 1px solid var(--hair); border-radius: 19px;
+  background: var(--field); box-shadow: 0 4px 16px var(--shade);
+  padding: clamp(14px, 4cqi, 24px);
+  overflow-wrap: anywhere;
+}
+.strategy-order + .strategy-order { margin-top: 16px; }
+.order-title, .order-title h3 {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+}
+.order-title { justify-content: space-between; margin-bottom: 9px; }
+.order-title h3 { margin: 0; font-size: 1.08rem; font-weight: 600; }
+.order-title span { color: var(--sub); font-size: .78rem; }
+.order-title h3 span {
+  color: var(--accent); background: var(--tone); padding: 2px 9px; border-radius: 8px;
+  font-weight: 500;
+}
+.order-metrics {
+  display: flex; flex-wrap: wrap; row-gap: 13px;
+  margin: 18px 0 14px; padding: 0 0 16px;
+  border-bottom: 1px solid var(--hair);
+}
+.order-metrics > div {
+  flex: 1 0 auto; max-width: 100%; padding-right: clamp(6px, 2.5cqi, 22px);
+}
+.order-metrics > div + div {
+  border-left: 1px solid var(--hair); padding-left: clamp(8px, 4cqi, 32px);
+}
+.order-metrics > div:last-child { padding-right: 0; }
+.order-metrics dt { color: var(--sub); font-size: .78rem; margin-bottom: 5px; }
+.order-metrics dd { margin: 0; font-size: .78rem; line-height: 1.25; }
+.order-metrics > :first-child dd { color: var(--accent); }
+.order-metrics b {
+  font: 500 clamp(1.16rem, 5.7cqi, 2rem)/1.2 var(--numbers);
+  font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.03em;
+}
+.order-primary, .strategy-order-facts {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 14px;
+  margin: 10px 0; font-size: .86rem;
+}
+.order-primary dt, .strategy-order-facts dt { color: var(--sub); }
+.order-primary dd, .strategy-order-facts dd { margin: 0; overflow-wrap: anywhere; }
+.order-primary dd { text-align: right; }
+.order-warning { display: block; margin: 10px 0; color: var(--sub); font-size: .78rem; }
+.strategy-order .text-button, .reply-evidence .text-button, .citation-preview .text-button {
+  padding: 4px 0; font-size: .8rem; text-decoration: none;
+}
+.strategy-order > .text-button { margin: 8px 18px 0 0; }
+.strategy-order .text-button:hover, .reply-evidence .text-button:hover, .citation-preview .text-button:hover {
+  text-decoration: underline;
+}
+.strategy-notes { font-size: .9rem; }
+.strategy-notes p { margin: 6px 0; }
+.strategy-full[open] .answer-body { margin: 6px 0 14px; }
+
+/* 历史表格保持列名及单元格一一对应，只在表格内横向滚动。 */
+.legacy-orders { overflow-x: auto; }
+.legacy-orders table { width: 100%; min-width: 490px; border-collapse: collapse; font-size: .85rem; }
+.position-cards caption { text-align: left; font-weight: 600; padding: 6px 0; }
+.position-cards th, .position-cards td { text-align: left; padding: 8px; border-bottom: 1px solid var(--hair); }
+.position-cards th { background: var(--tone); }
+
+.report-citation {
+  display: inline-block; vertical-align: .15em; margin-inline: .22em;
+  background: var(--tone); color: var(--accent); border-radius: 6px;
+  padding: 1px 6px; font-size: .76rem; line-height: 1.55;
+  white-space: nowrap; text-decoration: none; font-weight: 550;
+}
+.report-citation:hover, .report-citation[aria-expanded=true] { background: var(--action); color: var(--on); }
+.reply-evidence { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; margin-top: 9px; }
+.reply-evidence details[open] { flex-basis: 100%; }
+.sources { min-width: 0; font-size: .86rem; overflow-wrap: anywhere; }
+.sources summary, .citation-preview summary {
+  width: fit-content; max-width: 100%; color: var(--accent); font-size: .8rem;
+  padding: 4px 0; cursor: pointer; list-style: none;
+}
+.sources summary::-webkit-details-marker, .citation-preview summary::-webkit-details-marker { display: none; }
+.sources summary::after, .citation-preview summary::after {
+  display: inline-block; content: ""; width: 6px; height: 6px; margin: 0 3px 3px 10px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.sources[open] > summary::after, .source details[open] > summary::after { transform: rotate(225deg); margin-bottom: 0; }
+.sources .tool-warning { color: var(--danger); }
+.sources > .source { padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.source > small { display: block; color: var(--sub); font-size: .78rem; margin-top: 3px; }
+.source blockquote {
+  margin: 5px 0; border-left: 2px solid var(--border); padding: 0 0 0 12px;
+  font-size: .86rem; white-space: pre-wrap; line-height: 1.75; overflow-wrap: anywhere;
+}
+.citation-preview {
+  display: flow-root; margin: 10px 0 14px; border-radius: 12px;
+  padding: 12px 16px; font-size: .87rem; background: var(--menu); overflow-wrap: anywhere;
+}
+button.report-citation { border: 0; cursor: pointer; }
+.citation-preview > .source { margin-top: 8px; }
+.citation-preview > .source + .source { border-top: 1px solid var(--hair); padding-top: 8px; }
+.citation-preview > .text-button { float: right; margin-left: 14px; }
+.tool-activity { margin: 8px 0; padding-left: 1.25rem; line-height: 1.7; }
+.reply-session { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; font-size: .8rem; }
+.reply-session code { color: var(--sub); overflow-wrap: anywhere; white-space: normal; }
+.trace-id > summary { color: var(--sub); }
+@container (max-width: 430px) {
+  .strategy-order { border-radius: 15px; padding: 13px; }
+  .order-title h3 { font-size: 1rem; }
+  .order-title span, .order-metrics dt, .order-metrics dd { font-size: .74rem; }
+  .order-metrics > div + div { padding-left: 8px; }
+  .order-metrics > div { padding-right: 6px; }
+  .order-primary, .strategy-order-facts { font-size: .8rem; gap: 6px 8px; }
+  .strategy-order-facts { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .strategy-order-facts dd { margin-bottom: 5px; }
+}
+@container (max-width: 350px) {
+  .order-primary { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .order-primary dd { text-align: left; margin-bottom: 6px; }
+}
+@media (pointer: coarse) {
+  .sources summary, .citation-preview summary, .strategy-order .text-button,
+  .reply-evidence .text-button, .citation-preview .text-button { padding-block: 11px; }
+  .report-citation { padding: 4px 9px; }
+}

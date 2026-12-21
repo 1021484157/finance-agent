@@ -1,0 +1,99 @@
+/* 聊天、研究目录与回测共享同一套颜色语义。原生表单和滚动条也跟随所选外观。 */
+:root {
+  color-scheme: light;
+  --paper: #fffefa; --ink: #242820; --accent: #455e48; --soft: #e7ecdf;
+  --menu: #f3f2eb; --sub: #626a5c; --hair: #e4e5da; --bubble: #f0f1e9;
+  --field: #fff; --action: #415943; --on: #fff; --tone: #eff3eb; --danger: #9b4035;
+  --line: var(--hair); --muted: var(--sub); --accent-light: var(--soft);
+  --shade: #1b301611; --border: #bec7ba;
+  --system: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --numbers: "Iowan Old Style", Georgia, "Times New Roman", serif;
+  font: 400 16px/1.65 var(--system);
+  color: var(--ink); background: var(--paper); accent-color: var(--accent);
+}
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+  --paper: #191e1c; --ink: #edf1ea; --accent: #b2d0b8; --soft: #33463c;
+  --menu: #151a18; --sub: #aab6ae; --hair: #38443e; --bubble: #2b3830;
+  --field: #222a26; --action: #b4d2b4; --on: #182c1c; --tone: #2e4035; --danger: #ffb3a6;
+  --shade: #0a100e38; --border: #52675a;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+body[data-sage-page] { display: flex; min-height: 100dvh; }
+body.sage-drawer { overflow: hidden; }
+.page-body { flex: 1; min-width: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button, summary, select { cursor: pointer; }
+button:disabled { cursor: default; opacity: .55; }
+a { color: var(--accent); text-underline-offset: .2em; }
+dialog { background: var(--paper); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.app-sidebar, .sage-toolbar { font: 400 14px/1.55 var(--system); color: var(--ink); }
+.app-sidebar {
+  position: sticky; top: 0; width: clamp(210px, 21vw, 264px); height: 100dvh;
+  flex: none; display: flex; flex-direction: column; padding: 24px 15px 0;
+  overflow: auto; background: var(--menu);
+}
+.sage-brand { display: flex; align-items: center; gap: 9px; padding: 0 10px; font-size: 18px; font-weight: 650; }
+.sage-brand>svg { color: var(--accent); width: 28px; height: 28px; }
+.sage-nav { display: grid; gap: 4px; margin: 26px 0 0; }
+.sage-nav .sage-link, .sage-toolbar button, .app-sidebar .sage-close {
+  display: inline-flex; gap: 10px; align-items: center; color: inherit; background: none;
+  text-decoration: none; border: none; border-radius: 10px; font: inherit; padding: 10px 12px;
+}
+.sage-nav .sage-link:hover, .sage-toolbar button:hover, .app-sidebar .sage-close:hover { background: var(--soft); }
+.sage-nav .sage-link[aria-current="page"] { background: var(--field); font-weight: 600; box-shadow: 0 1px 5px var(--shade); }
+.sage-nav .sage-chat { background: var(--action); color: var(--on); justify-content: center; margin-bottom: 12px; font-weight: 500; }
+.sage-nav .sage-chat:hover { background: color-mix(in srgb, var(--action) 90%, var(--paper)); }
+.sage-nav svg, .sage-toolbar svg, .sage-close svg, .composer svg {
+  width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.7; fill: none;
+  stroke-linecap: round; stroke-linejoin: round; flex: none;
+}
+.sage-toolbar { display: flex; align-items: center; gap: 10px; padding: 12px clamp(14px, 2.5vw, 32px); min-height: 64px; }
+.sage-toolbar h1, .sage-toolbar strong {
+  margin: 0; font: 550 14px/1.6 var(--system); min-width: 0; flex: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sage-toolbar .sage-icon, .app-sidebar .sage-close {
+  width: 36px; height: 36px; flex: none; padding: 0; justify-content: center; color: var(--sub);
+}
+.app-sidebar .sage-close { margin-left: auto; display: none; }
+.sage-toolbar .sage-icon[aria-expanded=true][id] { background: var(--soft); }
+.sage-toolbar .sage-icon svg { width: 20px; height: 20px; }
+.sage-picker { flex: none; display: flex; gap: 2px; background: var(--bubble); padding: 3px; border-radius: 13px; }
+.sage-picker button { color: var(--sub); font-size: 12px; padding: 6px 11px; gap: 6px; min-width: 32px; justify-content: center; }
+.sage-picker button svg { width: 16px; height: 16px; }
+.sage-picker button[aria-pressed=true] { color: var(--ink); font-weight: 600; background: var(--field); box-shadow: 0 1px 5px var(--shade); }
+[data-appearance=dark] .sage-picker button[aria-pressed=true] { background: #475b4e; color: #f3faef; }
+.sage-art { margin: auto -15px 0; display: block; width: calc(100% + 30px); height: auto; flex: none; opacity: .88; }
+.sage-art .night, [data-appearance=dark] .sage-art .sun { display: none; }
+[data-appearance=dark] .sage-art .night { display: initial; }
+[data-appearance=dark] .sage-art .back-hill { fill: #496255; opacity: .62; }
+[data-appearance=dark] .sage-art .far-hill { fill: #547060; opacity: .65; }
+[data-appearance=dark] .sage-art .mid-hill { fill: #425c51; opacity: .9; }
+[data-appearance=dark] .sage-art .near-hill { fill: #31493d; opacity: .94; }
+[data-appearance=dark] .sage-art .front-hill { fill: #23352f; }
+[data-appearance=dark] .sage-art .rim { stroke: #acbfa7; opacity: .46; }
+@media(max-height: 705px) {
+  .sage-art { max-height: 140px; width: auto; margin-inline: -15px; }
+}
+@media(max-height: 540px) { .sage-art { display: none; } }
+@media(max-width: 920px) {
+  .sage-picker button span { display: none; }
+  .sage-picker button { padding: 7px; }
+}
+@media(max-width: 760px) {
+  .app-sidebar { width: min(288px, 84vw); position: fixed; z-index: 110; inset: 0 auto 0 0; padding-top: 14px; }
+  .app-sidebar .sage-close { display: flex; }
+  .sage-shade { position: fixed; z-index: 109; inset: 0; background: #101c1666; }
+  .sage-toolbar { gap: 5px; padding: 8px 10px; min-height: 54px; }
+  .sage-toolbar h1 { font-size: 13px; }
+}
+@media(pointer: coarse) {
+  .sage-toolbar button, .sage-toolbar .sage-icon, .app-sidebar .sage-close, .sage-nav .sage-link {
+    min-width: 44px; min-height: 44px;
+  }
+  .sage-picker { padding: 1px; }
+}

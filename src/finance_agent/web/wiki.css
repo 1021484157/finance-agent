@@ -1,0 +1,172 @@
+/* 资料库与模拟仓快照共用同一个目录。仅作用于 Wiki 正文，外观、主导航由 theme.css 提供。 */
+.wiki-page {
+  width: min(810px, 90%);
+  margin: 12px auto 70px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.wiki-page :is(h1,h2,p,dl,dd) { margin: 0; }
+.wiki-page a { color: var(--accent); text-underline-offset: .22em; }
+.wiki-page button, .wiki-page select, .wiki-page summary, .wiki-page input[type="checkbox"] { cursor: pointer; }
+.wiki-page :is(button,input,select,textarea) {
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  padding: 7px 11px;
+  background: var(--field);
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+  min-width: 0;
+}
+.wiki-page input[type="checkbox"] { margin: 0 6px 0 0; accent-color: var(--accent); }
+.wiki-page input::placeholder { color: var(--sub); }
+.wiki-page button:disabled { cursor: wait; opacity: .68; }
+.wiki-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wiki-page [hidden], html:not(.wiki-ready) .enhanced, .sage-toolbar ~ .wiki-page .fallback { display: none !important; }
+.wiki-page :is(section,article,details) { scroll-margin-block-start: 78px; }
+.wiki-page nav, .wiki-page :is(.heading,.directory-bar,.search-bar,#grouping,#filters,.meta,.chips) {
+  display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap;
+}
+.wiki-page nav { border-bottom: 1px solid var(--hair); gap: 0 clamp(16px,3vw,30px); }
+.wiki-page nav a {
+  font-size: 13px;
+  text-decoration: none;
+  color: var(--sub);
+  padding: 10px 0;
+  border-bottom: 2px solid transparent;
+}
+.wiki-page nav a[aria-current="page"] { color: var(--accent); border-bottom-color: currentColor; font-weight: 600; }
+.wiki-page nav a:hover { color: var(--ink); }
+.wiki-page .scope { margin: 24px 0 4px; color: var(--sub); font-size: 12px; }
+.wiki-page .heading, .wiki-page .directory-bar { justify-content: space-between; }
+.wiki-page h1 { font-size: clamp(21px, 3vw, 25px); line-height: 1.55; letter-spacing: .015em; font-weight: 600; }
+.wiki-page h2 { font-size: 19px; font-weight: 600; margin-bottom: 14px; }
+.wiki-page :is(#count,small,.timing,.meta) { color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+.wiki-page .directory-bar { margin: 16px 0; gap: 12px; font-size: 13px; }
+#grouping { gap: 3px; }
+#grouping button, #reset-filters, #clear-search { border: none; background: none; padding: 7px clamp(11px,1.7vw,18px); color: var(--sub); }
+#grouping [aria-pressed="true"], #toggle-filters[aria-expanded="true"] { background: var(--soft); color: var(--accent); font-weight: 600; }
+.wiki-page .search-bar { flex-wrap: nowrap; gap: 8px; min-width: 0; }
+.wiki-page .search { position: relative; display: flex; align-items: center; min-width: 0; }
+.wiki-page .search svg { position: absolute; left: 11px; color: var(--sub); pointer-events: none; }
+#wiki-search { width: 176px; padding-left: 34px; }
+#toggle-filters { flex-shrink: 0; }
+#filters { margin-bottom: 16px; padding: 12px; background: var(--tone); border-radius: 13px; font-size: 13px; gap: 9px; }
+#filters select { flex: 1 1 140px; }
+#filters label { display: inline-flex; align-items: center; padding: 5px; }
+#reset-filters, #clear-search { color: var(--accent); padding: 6px; }
+#overview { background: var(--tone); margin-bottom: 16px; border-radius: 12px; padding: 12px 16px; }
+#overview small { margin-right: 8px; }
+#overview p { margin-top: 5px; font-size: 13px; }
+#empty, #entries > p { padding: 42px 12px; text-align: center; color: var(--sub); }
+
+/* 收起时只有目录名与数量。空文件夹不占位置，相同笔记的正文始终只渲染一次。 */
+#catalog > .branch { border-top: 1px solid var(--hair); padding: 5px 0; }
+#catalog > .branch:last-child { border-bottom: 1px solid var(--hair); }
+#catalog .folder, #catalog .note-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 8px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font-size: 14px;
+  color: var(--ink);
+}
+#catalog > .branch > .folder { font-size: 15px; padding-block: 14px; font-weight: 550; }
+#catalog .folder::before, #catalog .note-link::after, .note-panel > summary::after {
+  content: "";
+  width: 6px; height: 6px;
+  flex: none; margin: 0 4px 0 2px;
+  color: var(--sub);
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(-45deg);
+}
+#catalog .folder[aria-expanded="true"]::before { transform: rotate(45deg) translateY(-2px); }
+#catalog .folder-name { display: flex; align-items: center; gap: 11px; }
+#catalog .folder-name::before {
+  content: "";
+  flex: none; width: 17px; height: 12px;
+  margin-top: 2px;
+  border: 1.4px solid var(--accent);
+  border-radius: 2.5px;
+  background: var(--soft);
+  box-shadow: -3px -4px 0 -2px var(--accent);
+}
+#catalog .size { margin-left: auto; white-space: nowrap; padding-right: 5px; }
+#catalog .code, #catalog .size { font-weight: 400; }
+#catalog > .branch > .branches { border-left: 1px solid var(--hair); margin: 0 0 8px 14px; padding-left: 15px; }
+#catalog .branches .branches { padding-left: 32px; }
+#catalog .note-link { text-decoration: none; }
+#catalog .note-link::before {
+  content: "";
+  width: 10px; height: 13px;
+  margin: 4px 3px 0 0; flex: none;
+  align-self: flex-start;
+  border: 1px solid var(--accent); border-radius: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) 50% 40% / 62% 1px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 50% 68% / 62% 1px no-repeat;
+}
+#catalog .note-link span { flex: 1; }
+#catalog .note-link strong { display: block; font-weight: 550; }
+#catalog .note-link small { display: block; margin-top: 3px; line-height: 1.6; }
+#catalog :is(.folder,.note-link):hover, #grouping button:hover, .wiki-page button:hover { background: var(--soft); }
+
+/* 选中原始 article 后再展开正文、引用与历史版本，保留服务器表单权限。 */
+#return-directory { display: inline-block; padding-block: 6px; margin-bottom: 10px; font-size: 13px; text-decoration: none; }
+.wiki-page article { margin-bottom: 18px; }
+.wiki-page details { padding: 8px 0; }
+.wiki-page summary { color: var(--accent); }
+.wiki-page details[id]:target { border-left: 3px solid var(--accent); padding-left: 14px; }
+.wiki-page .note-panel { padding: 0; }
+.wiki-page .note-panel > summary { display: block; position: relative; padding-right: 28px; list-style: none; color: var(--ink); }
+.note-panel > summary::-webkit-details-marker { display: none; }
+.note-panel > summary::after { position: absolute; top: 9px; right: 3px; }
+.note-panel[open] > summary::after { transform: rotate(45deg); }
+.wiki-page .meta { gap: 4px 12px; }
+.wiki-page .tier { color: var(--accent); font-weight: 550; }
+.wiki-page .meta em { font-style: normal; color: var(--danger); }
+.wiki-page .note-title { display: block; margin: 8px 0; font-size: clamp(19px,2.4vw,24px); font-weight: 600; line-height: 1.45; }
+.wiki-page .preview { display: block; font-size: 14px; color: var(--sub); }
+.wiki-page .chips { gap: 6px; margin-top: 10px; }
+.wiki-page .chips span { background: var(--tone); color: var(--accent); font-size: 12px; padding: 2px 8px; border-radius: 7px; }
+.wiki-page .body { margin-top: 16px; }
+.wiki-page .timing { border-block: 1px solid var(--hair); padding: 10px 0; margin: 6px 0 20px; }
+.wiki-page .body > small { display: block; margin-block: 12px; }
+.wiki-page dt { color: var(--sub); font-size: 13px; margin-bottom: 3px; }
+.wiki-page dd { white-space: pre-line; margin: 0 0 16px; font-size: 15px; }
+.wiki-page :is(ul,ol) { padding-left: 20px; }
+.wiki-page li { margin-block: 9px; }
+.wiki-page .evidence { background: var(--tone); padding: 11px 15px; border-radius: 10px; }
+.wiki-page article > details:not(.note-panel) { border-top: 1px solid var(--hair); }
+.wiki-page form { margin: 12px 0; }
+.wiki-page form label { display: block; margin-bottom: 9px; }
+.wiki-page textarea, .wiki-page input[type="text"] { width: 100%; min-height: 40px; display: block; }
+.wiki-page textarea { min-height: 80px; resize: vertical; }
+.wiki-page textarea[readonly] { background: var(--tone); }
+.wiki-page form select, .wiki-page [type="date"] { margin-left: 8px; }
+.wiki-page fieldset { border: 1px solid var(--hair); border-radius: 10px; margin: 12px 0; min-width: 0; }
+.wiki-page fieldset label { display: inline-flex; align-items: center; margin: 3px 12px 3px 0; }
+.wiki-page form[data-action="edit"] button { background: var(--action); color: var(--on); }
+.wiki-page form[data-action="trash"] button { color: var(--danger); }
+.wiki-page .form-status { margin-left: 10px; }
+@media (max-width: 900px) {
+  .wiki-page { width: calc(100% - 36px); margin-top: 0; }
+  .wiki-page .search-bar, .wiki-page .search { flex: 1 1 175px; }
+  #wiki-search { width: 100%; }
+  .wiki-page nav { gap: 0 14px; }
+  .wiki-page .scope { margin-top: 16px; }
+  #catalog > .branch > .branches { padding-left: 9px; margin-left: 11px; }
+  #catalog .branches .branches { padding-left: 10px; }
+  #catalog .folder, #catalog .note-link { gap: 8px; }
+}
+@media (pointer: coarse) {
+  .wiki-page :is(button,select,input[type="search"],nav a,summary,#return-directory) { min-height: 44px; }
+}

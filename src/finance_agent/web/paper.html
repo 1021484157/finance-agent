@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>模拟回测 · 个人 A 股助手</title>
+  <link rel="stylesheet" href="/theme.css">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/paper.css">
+  <script src="/paper.js" defer></script>
+</head>
+<body data-sage-page="paper">
+<div class="page-body">
+  <main id="paper-main">
+    <dialog id="setup" aria-labelledby="setup-title">
+      <form id="setup-form">
+        <h2 id="setup-title">新建模拟回测</h2>
+        <p>从归档的初始账户开始，按原决策频率独立回放，不改变个人账户。</p>
+        <label>冻结策略与行情<select id="example"></select></label>
+        <small id="protocol"></small>
+        <label>运行方式
+          <select id="mode">
+            <option value="frozen">免费回放原卡</option>
+            <option value="with_reviews">回放原卡并复盘</option>
+            <option value="agent_research">Agent 历史研究、写 Wiki 并出卡</option>
+            <option value="learning">连续研究与复盘 · 每期最多 8 次研究、2 次评审请求</option>
+          </select>
+        </label>
+        <small id="mode-info"></small>
+        <label id="paid-row" hidden>研究与复盘共用预算 · 本次美元上限
+          <input id="budget" type="number" value="0" min="0" step="0.01" disabled>
+        </label>
+        <div class="actions">
+          <button type="button" id="cancel">取消</button>
+          <button class="primary" type="submit">开始回放</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="message" role="alert"></div>
+    <div id="empty" hidden>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 11a12 12 0 1 1-.5 9M5 4v7h7M10 20l5-5 3 3 5-6"/></svg>
+      <h1>回看一段历史策略</h1>
+      <p>从已归档的策略卡开始，逐日核对触发、成交与账户净值。</p>
+      <button id="first" class="primary">选择回测样例</button>
+    </div>
+    <section id="runbar" hidden aria-label="当前模拟账户">
+      <div class="heading">
+        <div><h1 id="instrument"></h1><span id="status"></span></div>
+        <button id="new">＋ 新建回测</button>
+      </div>
+      <label class="accounts">模拟账户<select id="runs"></select></label>
+      <small id="progress" role="status"></small>
+    </section>
+    <div id="workspace" hidden>
+      <section class="time" aria-label="按交易日回看归档">
+        <div class="stepper">
+          <button id="prev" aria-label="上个交易日"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+          <output id="asof" for="slider"></output>
+          <button id="next" aria-label="下个交易日"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div>
+        <input id="slider" type="range" min="0" aria-label="当前查看交易日" aria-describedby="cutoff">
+        <a id="export" download>导出当日归档</a>
+      </section>
+      <small id="cutoff">数据截至查看日，含当日收盘后已发布的原卡。</small>
+      <nav aria-label="模拟仓视图">
+        <button data-tab="overview" aria-controls="overview" aria-pressed="true">总览</button>
+        <button data-tab="orders" aria-controls="orders" aria-pressed="false">订单与持仓</button>
+        <button data-tab="reviews" aria-controls="reviews" aria-pressed="false">复盘</button>
+      </nav>
+      <section id="overview" aria-label="账户总览">
+        <div id="metrics" class="metrics"></div>
+        <figure>
+          <figcaption><span>模拟账户</span><span>同股买入持有基准</span></figcaption>
+          <canvas id="chart" role="img" aria-label="截至查看日的净值与基准曲线"></canvas>
+        </figure>
+        <p id="difference"></p>
+        <small id="summary"></small>
+        <details><summary>查看测算口径</summary><p id="limits"></p></details>
+      </section>
+      <section id="orders" hidden aria-label="订单与持仓">
+        <div id="balance" class="metrics"></div>
+        <div class="split">
+          <article><h2>订单时间线</h2><div id="events"></div></article>
+          <article id="detail"></article>
+        </div>
+      </section>
+      <section id="reviews" hidden aria-label="模拟复盘">
+        <div class="archives">
+          <a href="/api/wiki/index.html#paper-reviews">查看复盘归档</a>
+          <a id="agent-wiki" hidden>查看本模拟仓的研究 Wiki</a>
+        </div>
+        <div id="review-list"></div>
+      </section>
+    </div>
+    <small id="independent">独立历史模拟仓 · 不改变个人持仓和资金</small>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- 研究百科。服务端只提供当前资料库和时点可见的版本，页面交互仅筛选此快照。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>研究 Wiki · 个人 A 股助手</title>
+  <link rel="stylesheet" href="/theme.css">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/wiki.css">
+  <script src="/wiki.js" defer></script>
+</head>
+<body data-sage-page="wiki">
+<div class="page-body">
+<main class="wiki-page">
+  <nav aria-label="研究 Wiki">
+    <a href="#notes">研究笔记</a><a href="#originals">归档原件</a><a href="#paper-reviews">模拟复盘</a>${trash_nav}
+    <a class="fallback" href="/">返回助手</a>
+  </nav>
+  <p class="scope">${scope}</p>
+  <section id="notes" data-categories="${categories}">
+    <div id="directory" class="enhanced">
+      <div class="heading">
+        <h1>研究目录</h1>
+        <span id="count" role="status"></span>
+      </div>
+      <div class="directory-bar">
+        <div id="grouping" role="group" aria-label="分组方式">
+          <button type="button" data-group="company" aria-pressed="true">按公司</button>
+          <button type="button" data-group="industry" aria-pressed="false">按行业</button>
+          <button type="button" data-group="topic" aria-pressed="false">按主题</button>
+        </div>
+        <div class="search-bar">
+          <label class="search">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+            </svg>
+            <input type="search" id="wiki-search" aria-label="搜索公司、代码、标题、摘要、行业或主题" placeholder="搜索笔记">
+          </label>
+          <button id="toggle-filters" type="button" aria-expanded="false" aria-controls="filters">筛选</button>
+        </div>
+      </div>
+      <div id="filters" hidden>
+        <select id="company-select" aria-label="选择公司"><option value="">全部公司</option></select>
+        <select id="categories" aria-label="研究栏目"><option value="">全部栏目</option></select>
+        <select id="topics" aria-label="主题标签"><option value="">全部主题</option></select>
+        <select id="level" aria-label="记忆层级"><option value="">全部层级</option>${levels}</select>
+        <label><input type="checkbox" id="review-only">待复核</label>
+        <button id="reset-filters" type="button">重置筛选</button>
+      </div>
+      <div id="overview" hidden></div>
+      <div id="catalog"></div>
+      <div id="empty" hidden>没有符合条件的研究笔记。<button id="clear-search" type="button">清空筛选</button></div>
+    </div>
+    <a href="#notes" id="return-directory" class="enhanced" hidden>‹ 返回目录</a>
+    <div id="entries">${cards}</div>
+  </section>
+  ${paper}
+  <section id="originals"><h2>归档原件（${document_count}）</h2>${originals}</section>
+  ${trash}
+</main>
+</div>
+</body>
+</html>
