@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="774" viewBox="0 0 1080 774" role="img" aria-labelledby="arch-name arch-caption">
+  <title id="arch-name">个人 A 股助手系统架构</title>
+  <desc id="arch-caption">用户通过多轮对话向主 Agent 提问、补充信息或发起确认，得到回答、策略卡和报告。主 Agent 调度工具，用户确认专题后由独立研究 Agent 执行。条件策略可在独立账户中模拟回测，复盘经验供同一账户后续研究参考。研究记忆、文档原文和执行记录用于记忆与任务评测，开发者根据结果改进系统并进行回归验证。</desc>
+  <style>
+    #sys{
+      color-scheme:light dark;
+      --paper:light-dark(#ffffff,#161a19);--ink:light-dark(#182526,#f1f4f3);
+      --secondary:light-dark(#47565c,#c2ccc9);--line:light-dark(#c4cecb,#495754);
+      --wire:light-dark(#687b79,#9cb0aa);--pale:light-dark(#f7f9f9,#1c2321);
+      --green-ink:light-dark(#006442,#89dfbb);--green-bg:light-dark(#e8f5ef,#19342b);
+      --blue-ink:light-dark(#205881,#a4cff5);--blue-bg:light-dark(#f0f5fa,#1e2b3b);
+      text-anchor:middle;stroke-linejoin:round;stroke-linecap:round;
+      font-family:"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+    }
+    #sys text{font-size:23px;font-weight:650;fill:var(--ink)}
+    #sys .headline{font-size:31px;letter-spacing:.5px}
+    #sys .side{font-size:22px;font-weight:450;fill:var(--secondary)}
+    #sys .tech{font-size:19px;font-weight:500;fill:var(--secondary)}
+    #sys .node{font-size:28px}
+    #sys .hero{font-size:34px}
+    #sys .body{font-size:19px;font-weight:430;fill:var(--secondary)}
+    #sys .meta{font-size:18px;font-weight:450;fill:var(--secondary)}
+    #sys .small{font-size:20px;font-weight:600}
+    #sys .pine{fill:var(--green-ink)}
+    #sys .blue{fill:var(--blue-ink)}
+    #sys .hair{fill:none;stroke:var(--line);stroke-width:1.55}
+    #sys .fine{fill:none;stroke:var(--line);stroke-width:1.15}
+    #sys .wire{fill:none;stroke:var(--wire);stroke-width:1.9}
+    #sys .arrow{fill:none;stroke:var(--wire);stroke-width:1.9;marker-end:url(#sys-tip)}
+    #sys .two{marker-start:url(#sys-tip)}
+  </style>
+  <g id="sys">
+    <defs>
+      <marker id="sys-tip" markerWidth="14" markerHeight="16" markerUnits="userSpaceOnUse" refX="11" refY="8" orient="auto-start-reverse">
+        <path d="M2 2.5 11 8 2 13.5" class="wire"/>
+      </marker>
+    </defs>
+    <g id="sys-wide">
+      <rect width="1080" height="774" fill="var(--paper)"/>
+      <g text-anchor="start">
+        <text class="headline" x="20" y="49">个人 A 股助手</text>
+        <path class="hair" d="M244 23V52"/>
+        <text class="side" x="265" y="46">系统架构</text>
+      </g>
+      <text class="tech" x="1060" y="46" text-anchor="end">Claude Agent SDK　·　LiteLLM　·　DeepSeek</text>
+      <g id="sys-hub">
+        <rect x="18" y="82" width="1044" height="259" rx="18" fill="var(--paper)"/>
+        <path d="M18 100Q18 82 36 82H285V251H18Z" fill="var(--pale)"/>
+        <path d="M410 82H670V251H410Z" fill="var(--green-bg)"/>
+        <path d="M795 82H1044Q1062 82 1062 100V251H795Z" fill="var(--blue-bg)"/>
+        <rect class="hair" x="18" y="82" width="1044" height="259" rx="18"/>
+        <text class="node" x="151" y="137">用户对话</text>
+        <text class="body" x="151" y="180">多轮追问 · 回溯重发</text>
+        <text class="body" x="151" y="214">持仓确认 · 查看引用</text>
+        <text class="meta" x="347" y="134">提问与补充</text>
+        <path class="arrow" d="M290 151H399"/>
+        <path class="arrow" d="M399 181H290"/>
+        <text class="meta" x="347" y="211">答复与卡片</text>
+        <text class="hero pine" x="540" y="138">主 Agent</text>
+        <text class="body" x="540" y="180">澄清意图 · 管理待办</text>
+        <text class="body" x="540" y="214">调度工具 · 续办任务</text>
+        <text class="meta" x="733" y="134">确认后启动</text>
+        <path class="arrow" d="M681 151H788"/>
+        <path class="arrow" d="M788 181H681"/>
+        <text class="meta" x="733" y="211">进度与报告</text>
+        <text class="node blue" x="928" y="137">深度研究 Agent</text>
+        <text class="body" x="928" y="180">独立会话 · 动态计划</text>
+        <text class="body" x="928" y="214">主动压缩 · 原文回读</text>
+        <path class="fine" d="M19 251H1061M397 272V319M701 272V319"/>
+        <text class="small" x="205" y="288">MCP 工具</text>
+        <text class="meta" x="205" y="318">行情 · 财报 · 持仓 · 计算 · 策略</text>
+        <text class="small" x="549" y="288">Skills</text>
+        <text class="meta" x="549" y="318">按需加载研究方法</text>
+        <text class="small" x="882" y="288">Hooks</text>
+        <text class="meta" x="882" y="318">权限检查 · 预算控制 · 压缩提醒</text>
+      </g>
+      <g id="sys-evidence">
+        <path class="arrow two" d="M149 354V380"/>
+        <path class="arrow two" d="M409 354V380"/>
+        <path class="arrow two" d="M671 354V380"/>
+        <path class="arrow" d="M931 354V380"/>
+        <text x="149" y="415">个人账户与策略</text>
+        <text class="body" x="149" y="450">持仓与资金确认后写入</text>
+        <text class="body" x="149" y="479">条件策略卡 · 交易复盘</text>
+        <text x="409" y="415">分层研究 Wiki</text>
+        <text class="body" x="409" y="450">跨会话索引 · 按需读取</text>
+        <text class="body" x="409" y="479">笔记版本 · 复核日期</text>
+        <text x="671" y="415">大文件与证据</text>
+        <text class="body" x="671" y="450">结构摘要 · 按需读页</text>
+        <text class="body" x="671" y="479">文件版本 · 原文引用</text>
+        <text x="931" y="415">执行 Trace</text>
+        <text class="body" x="931" y="450">模型请求 · 工具回执</text>
+        <text class="body" x="931" y="479">状态变化 · 用量与费用</text>
+      </g>
+      <g id="sys-reviews">
+        <path class="arrow" d="M149 501V542"/>
+        <text class="meta" x="164" y="528" text-anchor="start">共用条件单规则</text>
+        <path class="wire" d="M409 501V509Q409 518 418 518H662Q671 518 671 509V501"/>
+        <path class="arrow" d="M540 518V542"/>
+        <path class="arrow" d="M931 501V542"/>
+        <text x="149" y="580">历史模拟回测</text>
+        <text class="body" x="149" y="615">独立账本 · 委托与成交</text>
+        <text x="540" y="580">记忆自动评测</text>
+        <text class="body" x="540" y="615">核对跨会话读取与原文引用</text>
+        <text x="931" y="580">任务自动评测</text>
+        <text class="body" x="931" y="615">固定用例 · 模拟用户 · 状态校验</text>
+        <path class="arrow" d="M149 633V671"/>
+        <path class="wire" d="M540 633V640Q540 649 549 649H922Q931 649 931 640V633"/>
+        <path class="arrow" d="M720 649V671"/>
+        <rect x="18" y="681" width="262" height="82" rx="12" fill="var(--green-bg)"/>
+        <text x="149" y="714" class="pine">策略复盘</text>
+        <text x="149" y="745" class="meta">同仓可复用已核验的复盘结论</text>
+        <rect x="308" y="681" width="754" height="82" rx="12" fill="var(--blue-bg)"/>
+        <text class="blue" x="420" y="714">问题归因</text>
+        <text class="meta" x="420" y="745">回放失败用例的 Trace</text>
+        <path class="arrow" d="M531 721H574"/>
+        <text class="blue" x="706" y="714">开发迭代</text>
+        <text class="meta" x="706" y="745">改进检索、提示词与工具</text>
+        <path class="arrow" d="M832 721H875"/>
+        <text class="blue" x="965" y="714">回归验证</text>
+        <text class="meta" x="965" y="745">复测原题 · 检查退化</text>
+      </g>
+    </g>
+  </g>
+</svg>
