@@ -62,28 +62,38 @@ function renderUsage() {
 
 function renderTask() {
   byId("task-panel").hidden = !state.tasks.length;
+  const generalStatuses = { pending: "待完成", completed: "已完成", cancelled: "已取消" };
   const statuses = { waiting_input: "等待补充资料", waiting_confirmation: "等待确认持仓或资金", ready: "可继续生成策略", running: "正在生成策略",
     paused: "已暂停", failed: "策略未交付", completed: "已交付", cancelled: "已取消" };
   const inputLabels = { quantity: "持仓股数", available_cash_cny: "可用现金", sellable_quantity: "可卖股数" };
   byId("task-list").replaceChildren(...state.tasks.map(task => {
     const row = element("li", "");
-    const waiting = (task.prerequisites || []).filter(item => item.status === "waiting_input");
-    // 编号来自会话快照。两只股票同时缺股数时，也能用 #编号 指定要补的一项。
-    const label = item => (item.number ? "#" + item.number + " " : "")
-      + (task.stocks.find(stock => stock.symbol === item.symbol)?.name || "") + inputLabels[item.field];
-    const status = task.status === "waiting_input" && waiting.length
-      ? "等待补充 " + waiting.map(label).join("、") : statuses[task.status];
-    row.append(element("strong", (task.number ? "#" + task.number + " " : "")
-      + task.stocks.map(stock => stock.name).join("、") + " · " + status),
-      element("small", task.question));
-    const trace = element("a", "发起记录");
-    trace.href = "/chat-trace/" + encodeURIComponent(state.chatId) + "#" + encodeURIComponent(task.session);
-    trace.target = "_blank";
-    trace.rel = "noopener noreferrer";
-    row.append(trace);
+    const general = task.kind === "general";
+    const prefix = task.number ? "#" + task.number + " " : "";
+    if (general) {
+      row.append(element("strong", prefix + task.title + " · " + generalStatuses[task.status]));
+    } else {
+      const waiting = (task.prerequisites || []).filter(item => item.status === "waiting_input");
+      // 持仓补充项按股票分别编号，保留旧策略的追问和回执。
+      const label = item => (item.number ? "#" + item.number + " " : "")
+        + (task.stocks.find(stock => stock.symbol === item.symbol)?.name || "") + inputLabels[item.field];
+      const status = task.status === "waiting_input" && waiting.length
+        ? "等待补充 " + waiting.map(label).join("、") : statuses[task.status];
+      row.append(element("strong", prefix + task.stocks.map(stock => stock.name).join("、") + " · " + status),
+        element("small", task.question));
+    }
+    // 一轮可新建多个普通待办，发起记录定位到原对话轮，操作仍使用独立的任务 ID。
+    const origin = general ? task.origin_session : task.session;
+    if (origin) {
+      const trace = element("a", "发起记录");
+      trace.href = "/chat-trace/" + encodeURIComponent(state.chatId) + "#" + encodeURIComponent(origin);
+      trace.target = "_blank";
+      trace.rel = "noopener noreferrer";
+      row.append(trace);
+    }
     const actions = [];
-    if (task.status === "failed" && task.confirmation_session) actions.push(["只重试策略", "retry", task.question]);
-    if (!["running", "completed", "cancelled"].includes(task.status)) actions.push(["取消任务", "cancel", "取消当前策略任务"]);
+    if (!general && task.status === "failed" && task.confirmation_session) actions.push(["只重试策略", "retry", task.question]);
+    if (!["running", "completed", "cancelled"].includes(task.status)) actions.push(["取消任务", "cancel", "取消任务"]);
     for (const [label, action, question] of actions) {
       const button = element("button", label, "quiet");
       button.type = "button";
@@ -733,7 +743,7 @@ function actionLabel(data) {
   const labels = {
     resume_position: "已确认持仓 · 自动继续原策略",
     resume_account: "已确认资金 · 自动继续原策略",
-    retry: "重新生成策略", cancel: "取消策略任务",
+    retry: "重新生成策略", cancel: "取消任务",
   };
   if (data.system_action_kind) return labels[data.system_action_kind] || "任务操作";
   // 历史记录仅有系统标记，须核对同轮任务及确认回执，不能按相同提问文本猜测。
@@ -851,6 +861,8 @@ function showOutcome(response, data, question) {
   }
   response.classList.add("response-error");
   renderReply(response, { answer: data.error, session: data.session });
+  // 取消失败后仍由面板按任务 ID 操作，不能把「取消任务」当成新的聊天消息重试。
+  if (data.system_action_kind === "cancel") return;
   const retry = element("button", "重试", "text-button");
   retry.type = "button";
   retry.addEventListener("click", () => {
@@ -1306,7 +1318,8 @@ async function openChat(chatId, poll = false) {
 async function send(raw, taskSession = null, action = "retry") {
   const message = raw.trim();
   if (!message || state.busy || state.waiting) return;
-  const response = addTurn(message, taskSession ? { system_action: true, system_action_kind: action } : {});
+  const actionInfo = taskSession ? { system_action: true, system_action_kind: action } : {};
+  const response = addTurn(message, actionInfo);
   if (!live) {
     renderReply(response, { answer: "请打开 http://127.0.0.1:8765/ 开始对话。" });
     return;
@@ -1331,9 +1344,9 @@ async function send(raw, taskSession = null, action = "retry") {
     if ("tasks" in data) state.tasks = data.tasks;
     state.chatUsage = data.chat_usage ?? state.chatUsage;
     if (data.routing_state) state.routing = data.routing_state;
-    showOutcome(response, result.ok ? data : { ...data, error: data.error || "当前请求失败。" }, message);
+    showOutcome(response, result.ok ? data : { ...data, ...actionInfo, error: data.error || "当前请求失败。" }, message);
   } catch (error) {
-    showOutcome(response, { error: "暂未收到本地服务的答复。", session: state.latest?.session }, message);
+    showOutcome(response, { ...actionInfo, error: "暂未收到本地服务的答复。", session: state.latest?.session }, message);
   } finally {
     response.removeAttribute("aria-busy");
     state.busy = false;

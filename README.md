@@ -38,13 +38,13 @@
 
 ## 本地预览
 
-本仓库公开[前端源码](src/finance_agent/web/)、[Agent 架构](src/finance_agent/agent/)和[评测设计](eval/)。本地预览只需 Python 3.11 或更高版本，在仓库根目录运行以下命令即可启动。
+本仓库公开[前端源码](src/finance_agent/web/)、[Agent 待办工具与离线测试](src/finance_agent/agent/#tasks)和[评测设计](eval/)。本地预览只需 Python 3.11 或更高版本，在仓库根目录运行以下命令即可启动。
 
 ```sh
 python tools/preview.py
 ```
 
-打开终端显示的本机地址，即可浏览对话、研究 Wiki、持仓和模拟回测界面。预览从空白状态开始，无需密钥。Agent 与评测程序尚未公开，预览不发送消息、不保存账户数据。
+打开终端显示的本机地址，即可浏览对话、研究 Wiki、持仓和模拟回测界面。预览从空白状态开始，无需密钥。预览页未连接对话服务，不发送消息、不保存账户数据。
 
 ---
 
