@@ -1,7 +1,7 @@
 """待办工具的模型契约和执行入口。任务变更只使用调用方提供的本轮状态。"""
 
 from finance_agent.agent.tools.mcp import AgentTool
-from finance_agent.agent.tools.order_schema import advisor_tool_schema
+from finance_agent.agent.tools.schema import advisor_tool_schema
 from finance_agent.agent.tools.strategy_tasks import AdvisorTaskInput, stage_task_inputs, task_list_lines
 
 

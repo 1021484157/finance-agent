@@ -34,8 +34,22 @@ Agent 用 `update_advisor_task` 创建、修改、完成或取消待办。每次
 [工具组测试](../../../tests/test_tool_groups.py)还覆盖了工具复用、配置错误和只读权限。使用 Python 3.11 或更高版本，在仓库根目录运行以下命令。安装依赖后，测试无需外部模型服务或个人密钥。
 
 ```sh
-python -m pip install pydantic==2.13.5 claude-agent-sdk==0.2.159
+python -m pip install pydantic==2.13.5 claude-agent-sdk==0.2.159 jsonschema==4.26.0
 python -m unittest discover -s tests -v
 ```
+
+## 计算与行情
+
+[计算工具](tools/calculate.py)把契约和执行函数绑定为 `CALCULATOR`，交给 `ToolDispatcher` 即可使用。[十进制运算](../calculations.py)只处理传入的数字，支持金额差、百分比和同比反推，无需行情账户或网络。
+
+[行情工具](tools/market.py)的 `MarketTools().market_tool()` 只接受股票和类别。报价用 `quote`，已收盘日线用 `prices`。未配置数据源时会返回 `unavailable`，不访问网络或本地归档。
+
+**TODO**　如需行情，请接入自己有权使用的数据源。应用把查询服务赋给 `MarketTools` 实例的 `stock_data`。实现 `lookup(stocks, categories, sources, raw_dir)`，核对证券身份和行情日期，把出处追加到本轮 `sources`，按股票返回 `{"结果": [...]}`。原件目录由应用指定。参见[隔离测试](../../../tests/test_tool_isolation.py)。
+
+## 条件策略与模拟持仓
+
+[策略输入](tools/order_schema.py)声明条件单字段。[卡片计算](tools/orders.py)核对日线来源，按提交的触发价和限价测算。模型保留用户指定价，未指定时自行看日线选价。普通方案逐张计算，历史模拟另查累计额度。[来源校验](tools/order_checks.py)核对本轮引用及版本。策略理由由模型解释，程序不根据语气推断用户意图。
+
+[持仓查询](tools/position_query.py)只读调用方提供的模拟账户快照。查余额或持仓总览不能替代个股核对。可直接运行[合成账户测试](../../../tests/test_strategy_contract.py)。此处提供校验与计算模块，未注册完整策略会话和历史模拟服务。
 
 [返回项目主页](../../../README.md)

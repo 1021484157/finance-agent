@@ -246,7 +246,7 @@ def _progress(changed, completed, turn):
     else:
         turn.pop("order_missing", None)
         result["主任务"] = "沿用原任务 ID 调用 submit_strategy，实际交付后才完成。"
-        unpriced = [s["symbol"] for s in changed["stocks"] if not turn.get("levels", {}).get(s["symbol"])]
+        unpriced = [s["symbol"] for s in changed["stocks"] if not turn.get("market", {}).get(s["symbol"])]
         if unpriced:
             result["本轮尚无定价依据"] = {"标的": unpriced, "提示": "带价格的策略先用 lookup_stock_data 取本轮 prices。"}
     return result

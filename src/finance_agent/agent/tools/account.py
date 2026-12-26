@@ -1,7 +1,7 @@
 """统一账户草稿工具契约。模型仅提交增量，版本与最终保存权留在应用侧。"""
 
 from finance_agent.domain.account_changes import AccountChanges, merge_changes
-from finance_agent.agent.tools.order_schema import advisor_tool_schema
+from finance_agent.agent.tools.schema import advisor_tool_schema
 
 
 ACCOUNT_CHANGES_TOOL = {
