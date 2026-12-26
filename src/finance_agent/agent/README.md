@@ -9,20 +9,27 @@
 | 深度研究 | [研究计划与报告交付](../../../docs/research.md) · [主动压缩与上下文恢复](../../../docs/compaction.md) |
 
 <a id="tasks"></a>
-## 待办工具与离线测试
+## Agent 工具循环与离线测试
 
 Agent 用 `update_advisor_task` 创建、修改、完成或取消待办。每次变更都会返回最新列表，需要时也可以用 `list_advisor_tasks` 回读。模型从当前聊天的清单选择任务。程序核对任务 ID、会话归属和用户明确写出的编号。
 
-- [工具定义](tools/registry.py)和[处理函数](tools/dispatch.py)分别说明模型可以传什么参数，以及程序如何取到本轮状态。
+- [待办工具组](tools/task_tools.py)定义列出和更新待办两个工具，并绑定各自的处理函数。[通用分派器](tools/dispatch.py)检查本轮权限，按工具名查找处理函数。
+- [SDK 循环](sdk_loop.py)持续接收同一轮的消息。[Hook](tool_guard.py)检查授权和调用次数，[MCP 回调](tools/mcp.py)逐次消费授权，串行更新任务状态，并将成功或失败交还 SDK。
 - [普通待办](../tasks.py)把先后要求写进任务文本，例如“整理笔记（读完公告再做）”。改名时提交完整文本，保留仍有效的条件。模型判断执行顺序，程序逐项更新进度。
-- [策略待办](tools/strategy_tasks.py)从持仓查询回执读取缺项。补齐资料后策略进入 `ready`，对应策略卡校验通过并交付后才进入 `completed`。
-- [普通待办测试](../../../tests/test_general_tasks.py)和[策略测试](../../../tests/test_task_progress.py)直接调用处理函数。这里用模拟回执演示工具边界，完整 SDK 对话、持仓查询和策略卡生成服务未包含在本模块中。
+- [任务更新入口](tools/strategy_tasks.py#L248)校验参数和任务身份，再按任务类型更新。策略待办从持仓查询回执读取缺项。补齐资料后策略进入 `ready`，对应策略卡校验通过并交付后才进入 `completed`。
+- [普通待办测试](../../../tests/test_general_tasks.py)和[策略测试](../../../tests/test_task_progress.py)直接调用处理函数。这里用模拟回执验证策略进度，持仓查询、策略卡生成和网页聊天服务未接入此入口。
 
-使用 Python 3.11 或更高版本，在仓库根目录运行以下命令。安装依赖后，测试可以离线运行，无需模型密钥。
+### 在本机复现一轮工具调用
+
+[协议测试](../../../tests/test_sdk_loop.py)让真实 Claude Agent SDK 连接临时的本机脚本服务。它依次读取待办、传入错误编号、改用正确编号、重复提交，最后发送一条损坏的 JSON。测试逐次核对下一条请求里的调用 ID、失败标记和任务状态。运行时按调用编号区分执行前拒绝和业务执行失败，保留必要的状态变化。错误归因由完整项目的离线评测处理。调用顺序由脚本指定，不能据此衡量模型自主纠错能力。
+
+使用 Python 3.11 或更高版本，在仓库根目录运行以下命令。安装依赖后，测试无需外部模型服务或个人密钥。
 
 ```sh
-python -m pip install pydantic==2.13.5
+python -m pip install pydantic==2.13.5 claude-agent-sdk==0.2.159
 python -m unittest discover -s tests -v
 ```
+
+[单轮入口](task_session.py)由调用方传入当前会话的待办快照、唯一轮次标识、模型配置和工作目录。SDK 会在本地写入会话文件。测试使用临时目录，自行接入时请把工作目录放在私有位置，例如仓库已忽略的 `runs/` 下，凭据只在本机配置。
 
 [返回项目主页](../../../README.md)

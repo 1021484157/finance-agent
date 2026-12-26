@@ -38,7 +38,7 @@
 
 ## 本地预览
 
-本仓库公开[前端源码](src/finance_agent/web/)、[Agent 待办工具与离线测试](src/finance_agent/agent/#tasks)和[评测设计](eval/)。本地预览只需 Python 3.11 或更高版本，在仓库根目录运行以下命令即可启动。
+本仓库公开[前端源码](src/finance_agent/web/)、[Agent 工具循环与离线测试](src/finance_agent/agent/#tasks)和[评测设计](eval/)。本地预览只需 Python 3.11 或更高版本，在仓库根目录运行以下命令即可启动。
 
 ```sh
 python tools/preview.py

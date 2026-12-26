@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from finance_agent.agent.tools.dispatch import AdvisorTools
+from finance_agent.agent.tools.task_tools import handle_task_list, handle_task_update
 from finance_agent.agent.tools.registry import TASK_UPDATE_TOOL, TASK_LIST_TOOL
 from finance_agent.agent.tools.strategy_tasks import pending_inputs, update_tasks
 
@@ -44,12 +44,12 @@ def check_positions(turn, stocks, task_id=None, *, quantities=None, cash=None, r
 
 
 def update(turn, operation, **params):
-    result, _ = AdvisorTools.handle_task_update({"operation": operation, **params}, turn)
+    result, _ = handle_task_update({"operation": operation, **params}, turn)
     return result
 
 
 def read_list(turn):
-    result, _ = AdvisorTools.handle_task_list({}, turn)
+    result, _ = handle_task_list({}, turn)
     return result["当前任务列表"]
 
 
@@ -141,7 +141,7 @@ class TaskProgressTests(unittest.TestCase):
         before = deepcopy(self.turn.data)
         self.assertEqual(read_list(self.turn), self.opened["当前任务列表"])
         with self.assertRaises(ValueError):
-            AdvisorTools.handle_task_list({"chat_id": "other"}, self.turn)
+            handle_task_list({"chat_id": "other"}, self.turn)
         self.assertEqual(self.turn.data, before)
         self.assertEqual(read_list(make_turn("other", "查看进度")), [])
 

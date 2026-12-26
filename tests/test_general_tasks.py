@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from finance_agent.agent.tools.dispatch import AdvisorTools
+from finance_agent.agent.tools.task_tools import handle_task_list, handle_task_update
 from finance_agent.agent.tools.registry import TASK_UPDATE_TOOL
 
 
@@ -17,7 +17,7 @@ def turn(session, question, tasks=()):
 
 
 def change(current, operation, **params):
-    result, _ = AdvisorTools.handle_task_update({"operation": operation, **params}, current)
+    result, _ = handle_task_update({"operation": operation, **params}, current)
     return result
 
 
@@ -42,7 +42,7 @@ class GeneralTaskTests(unittest.TestCase):
         self.assertEqual([t["session"] for t in self.tasks], [self.read, self.notes])
         current = turn("list", "现在有哪些待办？", self.tasks)
         before = deepcopy(current.data)
-        result, _ = AdvisorTools.handle_task_list({}, current)
+        result, _ = handle_task_list({}, current)
         for title in ("读公告", "整理笔记"):
             self.assertIn(title, "\n".join(result["当前任务列表"]))
         self.assertEqual(current.data, before)
@@ -55,7 +55,7 @@ class GeneralTaskTests(unittest.TestCase):
         self.assertEqual(updated[0], self.tasks[0])
         self.assertEqual(updated[1], {**self.tasks[1], "title": title, "last_session": "edit"})
         follow = turn("next", "查一下待办。", updated)
-        listed, _ = AdvisorTools.handle_task_list({}, follow)
+        listed, _ = handle_task_list({}, follow)
         self.assertEqual(result["当前任务列表"], listed["当前任务列表"])
         self.assertIn(title, listed["当前任务列表"][1])
 
