@@ -1,0 +1,12 @@
+# 按组名引用已注册的工具，重叠项沿用第一次出现的位置。改动后重启应用。
+[groups]
+task_read = ["list_advisor_tasks"]
+task_write = ["update_advisor_task"]
+
+[profiles.tasks]
+groups = ["task_read", "task_write"]
+restore_context = true
+
+[profiles.tasks_readonly]
+groups = ["task_read"]
+restore_context = true

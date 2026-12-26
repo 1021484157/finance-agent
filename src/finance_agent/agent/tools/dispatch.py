@@ -13,9 +13,10 @@ class ToolDispatcher:
         """按本轮模式选择已绑定定义。沿用原有顺序，避免误触发会话重建。"""
         selected = []
         for spec in requested:
-            binding = self.catalog.get(spec["name"])
-            if binding is None or binding.spec != spec:
-                raise ValueError(f"工具未绑定或定义不一致：{spec['name']}")
+            name = spec if isinstance(spec, str) else spec["name"]
+            binding = self.catalog.get(name)
+            if binding is None or (not isinstance(spec, str) and binding.spec != spec):
+                raise ValueError(f"工具未绑定或定义不一致：{name}")
             selected.append(binding.spec)
         return selected
 
