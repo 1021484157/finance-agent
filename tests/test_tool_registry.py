@@ -9,7 +9,6 @@ import unittest
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from finance_agent.agent.task_session import TaskLimits
 from finance_agent.agent.tool_guard import ToolGuard, request_available
 from finance_agent.agent.tools.dispatch import ToolDispatcher
 from finance_agent.agent.tools.task_tools import TASK_LIST_TOOL, TASK_TOOLS, TASK_UPDATE_TOOL
@@ -27,7 +26,7 @@ class ToolRegistryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ToolDispatcher((*TASK_TOOLS, *TASK_TOOLS))
         with self.assertRaises(ValueError):
-            ToolGuard([TASK_LIST_TOOL, TASK_LIST_TOOL], TaskLimits(), Mock())
+            ToolGuard([TASK_LIST_TOOL, TASK_LIST_TOOL], Mock(), Mock())
         for spec in ({"name": "unknown"}, {**TASK_LIST_TOOL, "input_schema": {}}):
             with self.assertRaises(ValueError):
                 dispatcher.select_tools([spec])
@@ -55,7 +54,8 @@ class ToolRegistryTests(unittest.TestCase):
     def test_authorization_consumed_once(self):
         async def check():
             specs = [TASK_LIST_TOOL]
-            guard = ToolGuard(specs, TaskLimits(max_tool_calls=1), Mock())
+            limits = SimpleNamespace(max_tool_calls=1, max_tool_calls_per_tool=2, max_agent_turns=2)
+            guard = ToolGuard(specs, limits, Mock())
             called = []
             def invoke(name, params):
                 called.append(CURRENT_TOOL_ID.get())

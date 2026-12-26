@@ -190,7 +190,7 @@ class TaskSelectionTests(unittest.TestCase):
 
     def test_confirmation_preserves_original_goal_without_writing_a_position(self):
         turn = make_turn("next", f"确认后继续 #{self.buy['number']}", self.tasks)
-        turn.data["position_proposal"] = {**A, "quantity": 300}
+        turn.data.update(account_draft={"positions": [{**A, "quantity": 300}]}, account_draft_changed=True)
         update(turn, "update", task_id=self.buy["session"])
         selected, other = turn.data["task_list"]
         self.assertEqual(selected["status"], "waiting_confirmation")
@@ -201,7 +201,7 @@ class TaskSelectionTests(unittest.TestCase):
     def test_confirmation_cannot_bind_the_other_plan(self):
         """同股有两项策略，持仓草稿正确也不能绕过用户指定的主任务。"""
         turn = make_turn("next", f"确认模拟甲持仓后继续 #{self.buy['number']}", self.tasks)
-        turn.data["position_proposal"] = {**A, "quantity": 300}
+        turn.data.update(account_draft={"positions": [{**A, "quantity": 300}]}, account_draft_changed=True)
         before = deepcopy(turn.data)
         with self.assertRaises(ValueError):
             update(turn, "update", task_id=self.sell["session"])
@@ -210,7 +210,7 @@ class TaskSelectionTests(unittest.TestCase):
     def test_bound_receipt_cannot_switch_plan_at_confirmation(self):
         turn = make_turn("next", "确认持仓后继续刚才的计划。", self.tasks)
         check_positions(turn, [A], self.buy["session"], required=["quantity"])
-        turn.data["position_proposal"] = {**A, "quantity": 300}
+        turn.data.update(account_draft={"positions": [{**A, "quantity": 300}]}, account_draft_changed=True)
         before = deepcopy(turn.data)
         with self.assertRaises(ValueError):
             update(turn, "update", task_id=self.sell["session"])

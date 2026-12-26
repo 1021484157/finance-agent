@@ -159,24 +159,31 @@ def _staged_children(task, receipt, missing, completed, session):
 
 def _bind_confirmation(request, turn, task, session, question):
     """持仓或资金草稿只能关联相同标的的策略。确认前不算完成。"""
-    proposal = turn.get("position_proposal")
+    proposals = turn["account_draft"]["positions"]
     check = turn.get("position_check") or {}
     if request.item_id is not None or turn.get("confirmation_task") or turn.get("confirmed_task"):
         raise ValueError("请先确认卡片，不能同时更新前置项或重复绑定。")
-    if proposal:
-        if check.get("task_id") and check["task_id"] != request.task_id:
-            raise ValueError("持仓核对已关联另一条策略，请用同一个主任务 ID。")
-        stocks = [{k: proposal[k] for k in ("symbol", "name")}]
-    else:
-        if not check.get("strategy") or check["task_id"] != request.task_id:
-            raise ValueError("请先用 get_advisor_position 核对策略标的，续办两处带同一 task_id。")
+    # 同一张卡可能保留了前几轮的其他股票。优先使用本次策略核对的标的。
+    symbols = {row["symbol"] for row in proposals}
+    if check.get("strategy"):
+        if check["task_id"] != request.task_id:
+            raise ValueError("持仓核对与绑定须使用同一个主任务 ID。")
         stocks = check["stocks"]
+    elif task:
+        stocks = task["stocks"]
+    elif len(proposals) == 1 and turn.get("draft_position_input"):
+        stocks = [{k: proposals[0][k] for k in ("symbol", "name")}]
+    else:
+        raise ValueError("请先用 get_advisor_position 核对策略标的，续办两处带同一 task_id。")
+    bind_position = {s["symbol"] for s in stocks} <= symbols
+    if not bind_position and not (check.get("strategy") and turn["account_draft"].get("account")):
+        raise ValueError("请核对草稿与策略标的，绑定资金前先核对持仓。")
     if not task and matching_strategy_tasks(turn["task_list"], {s["symbol"] for s in stocks}, turn.get("order_goal")):
         raise ValueError("有相同标的的策略待办，请带原 task_id 核对并绑定。")
     if task and {s["symbol"] for s in task["stocks"]} != {s["symbol"] for s in stocks}:
         raise ValueError("请核对待办标的及等待确认状态。")
     changed = {**(task or {"session": session, "question": question, "stocks": stocks, "kind": "position_strategy"}),
-               "status": "waiting_confirmation", "confirmation_kind": "position" if proposal else "account",
+               "status": "waiting_confirmation", "confirmation_kind": "position" if bind_position else "account",
                "last_session": session}
     if turn.get("order_goal") and check.get("stocks") == stocks and check.get("task_id") == request.task_id:
         changed["order_goal"] = turn["order_goal"]
@@ -290,9 +297,9 @@ def stage_task_inputs(params, turn, session, question):
             raise ValueError("本轮已有策略任务，请带原 task_id。")
         if task and task["status"] == "running" and not turn.get("confirmed_task"):
             raise ValueError("该策略正在执行，不能重新绑定。")
-        if turn.get("position_proposal") or turn.get("account_proposal"):
+        if turn.get("account_draft_changed") and turn.get("account_draft"):
             changed = _bind_confirmation(request, turn, task, session, question)
-            result = {"状态": "等待用户确认持仓" if turn.get("position_proposal") else "等待用户确认账户资金"}
+            result = {"状态": "等待用户确认账户草稿"}
         else:
             changed, completed = _sync_inputs(request, turn, task, session, question)
             if task and {**task, "last_session": session} == changed and not turn.get("task_snapshot_changed"):
@@ -329,7 +336,7 @@ def update_tasks(tasks, reply, session, *, confirmed=None, cancelled_id=None):
         pending = next((task for task in tasks if task["session"] == pending["session"]), pending)
         if pending.get("kind") == "general":
             return tasks
-        has_preview = reply.get("position_proposal") or reply.get("account_proposal")
+        has_preview = reply.get("account_draft")
         if pending_inputs(pending) and not has_preview:
             return tasks
         status = ("waiting_confirmation" if has_preview else

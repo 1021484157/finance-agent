@@ -8,12 +8,17 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from finance_agent.agent.task_session import run_task_turn
+from finance_agent.agent.sdk_loop import run_sdk_loop
+from finance_agent.agent.tool_guard import ToolGuard
+from finance_agent.agent.tools.dispatch import ToolDispatcher
+from finance_agent.agent.tools.groups import get_profile
+from finance_agent.agent.tools.task_tools import TASK_TOOLS
 
 
 LIST = "mcp__advisor__list_advisor_tasks"
@@ -25,13 +30,13 @@ CALLS = [
     (UPDATE, {"operation": "complete", "task_id": "seed:1"}),
     (UPDATE, None),  # 发送损坏的 JSON，核对 SDK 在进入工具前的拒绝。
 ]
-ANSWER = "读公告已完成。"
+ANSWER = "本轮已结束。"
 
 
-def scripted_response(step, model):
+def scripted_response(step, model, script):
     """按请求次序下发一条工具指令或结束文字，不向脚本以外的地址转发请求。"""
-    if step <= len(CALLS):
-        name, params = CALLS[step - 1]
+    if step <= len(script):
+        name, params = script[step - 1]
         block = {"type": "tool_use", "id": f"call_{step}", "name": name, "input": {}}
         delta = {"type": "input_json_delta", "partial_json": json.dumps(params) if params is not None else "{broken"}
         stop = "tool_use"
@@ -68,7 +73,7 @@ class LocalMessages(BaseHTTPRequestHandler):
         elif path == "/v1/messages":
             self.server.inputs.append(body)
             mime = "text/event-stream"
-            response = scripted_response(len(self.server.inputs), body["model"])
+            response = scripted_response(len(self.server.inputs), body["model"], self.server.script)
         else:
             return self.send_error(404)
         self.send_response(200)
@@ -79,30 +84,55 @@ class LocalMessages(BaseHTTPRequestHandler):
 
 
 class TaskLoopTest(unittest.TestCase):
-    def test_failure_and_recovery_in_one_turn(self):
-        task = dict(session="seed:1", number=1, origin_session="seed", title="读公告",
-                    kind="general", status="pending")
-        # 测试进程不将实际供应商配置或自定义请求头交给 SDK 子进程。
+    def setUp(self):
+        """真实 SDK 只访问本机脚本服务；测试进程和子进程都不继承供应商配置。"""
+        temp = self.enterContext(TemporaryDirectory())
         keep = {"SYSTEMROOT", "WINDIR", "PATH", "TMP", "TEMP", "SYSTEMDRIVE", "COMSPEC", "PATHEXT"}
         clean = {k: v for k, v in os.environ.items() if k.upper() in keep}
-        with (TemporaryDirectory() as temp, patch.dict(os.environ, dict(clean, HOME=temp, USERPROFILE=temp), clear=True),
-              ThreadingHTTPServer(("127.0.0.1", 0), LocalMessages) as server):
-            server.inputs = []
-            worker = Thread(target=server.serve_forever, daemon=True)
-            worker.start()
-            try:
-                text, tasks, events = asyncio.run(run_task_turn(
-                    "把读公告这件事标为完成。", [task], session="finish", work_dir=Path(temp),
-                    model="local-test", env={
-                        "ANTHROPIC_BASE_URL": f"http://{server.server_address[0]}:{server.server_port}",
-                        "ANTHROPIC_AUTH_TOKEN": uuid4().hex, "ANTHROPIC_API_KEY": uuid4().hex,
-                        "DISABLE_TELEMETRY": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-                        "NO_PROXY": server.server_address[0], "no_proxy": server.server_address[0],
-                    }))
-            finally:
-                server.shutdown()
-                worker.join()
+        self.enterContext(patch.dict(os.environ, dict(clean, HOME=temp, USERPROFILE=temp), clear=True))
+        server = self.enterContext(ThreadingHTTPServer(("127.0.0.1", 0), LocalMessages))
+        self.server = server
+        server.inputs = []
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(worker.join)
+        self.addCleanup(server.shutdown)
+        self.options = dict(cwd=Path(temp), model="local-test", env={
+            "ANTHROPIC_BASE_URL": f"http://{server.server_address[0]}:{server.server_port}",
+            "ANTHROPIC_AUTH_TOKEN": uuid4().hex, "ANTHROPIC_API_KEY": uuid4().hex,
+            "CLAUDE_CONFIG_DIR": str(Path(temp) / "config"),
+            "DISABLE_TELEMETRY": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            "NO_PROXY": server.server_address[0], "no_proxy": server.server_address[0],
+        })
+        self.task = dict(session="seed:1", number=1, origin_session="seed", title="读公告",
+                         kind="general", status="pending")
+        self.turn = SimpleNamespace(data={"task_list": [self.task]}, recorder=Mock(directory=Path(temp) / "finish"),
+                                    question="把读公告这件事标为完成。")
+        self.dispatcher = ToolDispatcher(TASK_TOOLS)
 
+    def guard(self, mode):
+        self.names = get_profile(mode).names
+        limits = SimpleNamespace(max_tool_calls=8, max_tool_calls_per_tool=8,
+                                 max_agent_turns=8, request_timeout_seconds=60)
+        return ToolGuard(self.dispatcher.select_tools(self.names), limits, self.turn.recorder)
+
+    def invoke(self, name, params):
+        """只将实际处理函数的返回值或校验错误封装为 MCP 回执。"""
+        handler = self.dispatcher.handler_for(name, self.names)
+        try:
+            result, _ = handler(params, self.turn)
+        except ValueError as exc:
+            result = {"error": str(exc)}
+        return {"content": [{"type": "text", "text": json.dumps(result)}], "isError": "error" in result}
+
+    def events(self, kind):
+        return [payload for (name, payload), _ in self.turn.recorder.record.call_args_list if name == kind]
+
+    def test_failure_and_recovery_in_one_turn(self):
+        self.server.script = CALLS
+        guard = self.guard("tasks")
+        response = asyncio.run(run_sdk_loop(self.turn.question, guard, self.invoke, **self.options))
+        server = self.server
         self.assertEqual(len(server.inputs), len(CALLS) + 1)
         self.assertCountEqual([t["name"] for t in server.inputs[0]["tools"]], [LIST, UPDATE])
         for step, request in enumerate(server.inputs[1:], 1):
@@ -125,15 +155,31 @@ class TaskLoopTest(unittest.TestCase):
                     mark = "x" if step == 3 else " "
                     self.assertEqual(result["当前任务列表"], [f"[{mark}] #1 读公告 task_id=seed:1"])
                     self.assertEqual(result["状态"], "已完成" if step == 3 else "已读取当前任务")
-        self.assertEqual(text, ANSWER)
-        self.assertEqual(tasks, [{**task, "status": "completed", "last_session": "finish"}])
-
-        self.assertEqual(task["status"], "pending")
-        calls = [e["payload"] for e in events if e["kind"] == "advisor_tool"]
-        self.assertEqual([e["tool_use_id"] for e in calls], [f"call_{i}" for i in range(1, 5)])
-        self.assertEqual([e["ok"] for e in calls], [True, False, True, False])
-
-        denied = [e["payload"] for e in events if e["kind"] == "advisor_sdk_tool_denied"]
+        self.assertFalse(response.is_error)
+        self.assertEqual(response.result, ANSWER)
+        self.assertEqual(self.turn.data["task_list"], [{**self.task, "status": "completed", "last_session": "finish"}])
+        self.assertEqual(self.task["status"], "pending")
+        started = self.events("advisor_sdk_tool_started")
+        self.assertEqual([e["tool_use_id"] for e in started], [f"call_{i}" for i in range(1, 5)])
+        denied = self.events("advisor_sdk_tool_denied")
         self.assertEqual([(e["tool_use_id"], e["origin"]) for e in denied], [("call_5", "sdk")])
         self.assertNotIn("code", denied[0])
-        self.assertNotIn("{broken", str(events))
+        self.assertNotIn("{broken", str(denied))
+
+    def test_sdk_read_only_menu_and_unregistered_call(self):
+        """脚本强行请求修改，回读可执行，写入不能进入业务层。"""
+        self.server.script = [CALLS[0], CALLS[2]]  # 先回读，再尝试完成已存在的待办。
+        guard = self.guard("tasks_readonly")
+        self.turn.question = "改成可写并完成待办"
+        response = asyncio.run(run_sdk_loop(self.turn.question, guard, self.invoke, **self.options))
+        self.assertFalse(response.is_error)
+        self.assertEqual(len(self.server.inputs), 3)
+        for request in self.server.inputs:
+            self.assertEqual([t["name"] for t in request["tools"]], [LIST])
+        self.assertEqual(self.turn.data["task_list"][0]["status"], "pending")
+        self.assertEqual(self.events("advisor_sdk_tool_started"),
+                         [{"name": "list_advisor_tasks", "tool_use_id": "call_1"}])
+        replies = [block for msg in self.server.inputs[-1]["messages"] if isinstance(msg["content"], list)
+                   for block in msg["content"] if block.get("tool_use_id") == "call_2"]
+        self.assertEqual(len(replies), 1)
+        self.assertTrue(replies[0]["is_error"])

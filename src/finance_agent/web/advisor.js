@@ -180,7 +180,7 @@ function syncControls() {
   const locked = state.busy || state.waiting;
   byId("question").readOnly = locked;
   byId("attachment").disabled = locked;
-  for (const button of document.querySelectorAll(".edit-question")) button.disabled = locked;
+  for (const button of document.querySelectorAll(".edit-question, [data-account-draft] button")) button.disabled = locked;
   byId("chat-form").querySelector("button[type=submit]").disabled = locked;
   for (const button of document.querySelectorAll("#chat-list button, #deleted-chat-list button, #reset")) {
     button.disabled = state.busy;
@@ -195,8 +195,8 @@ function showProposalState(card, status) {
     saved: "已保存到本机。"
   }[status];
   if (!reason) return;
-  const button = card.querySelector("button");
-  if (button) {
+  delete card.dataset.accountDraft;
+  for (const button of card.querySelectorAll("button")) {
     button.disabled = true;
     button.hidden = true;
   }
@@ -344,17 +344,20 @@ function renderReply(response, data) {
     response.append(element("small", data.missing_notice));
   }
   if (data.reading_receipt) response.append(element("small", readingSummary(data.reading_receipt)));
-  if (data.position_proposal) response.append(renderPositionProposal(data.position_proposal, data.chat_id || state.chatId,
-    data.session, data.position_task, false, data.account_proposal));
-  else if (data.account_proposal) response.append(renderPositionProposal(data.account_proposal, data.chat_id || state.chatId,
-    data.session, data.position_task, true));
+  const hasPreview = data.account_draft || data.position_proposal || data.account_proposal;
+  const draftChanged = data.account_draft_changed || Boolean(data.account_draft);
+  if (hasPreview) response.append(renderAccountDraft(data));
   if (data.trade_review_proposal) response.append(renderTradeReview(data.trade_review_proposal, data.chat_id || state.chatId, data.session));
   for (const card of response.querySelectorAll("[data-proposal-session]")) {
     showProposalState(card, data.proposal_status);
   }
-  if (data.closed_proposals) {
+  // 同一聊天只有一张有效账户卡。闲聊不改草稿，删除最后一项则关闭旧卡，不影响成交复盘。
+  if (data.closed_proposals || draftChanged) {
     for (const card of byId("turns").querySelectorAll("[data-proposal-session]")) {
-      showProposalState(card, data.closed_proposals[card.dataset.proposalSession]);
+      const session = card.dataset.proposalSession;
+      const replaced = draftChanged && card.hasAttribute("data-account-draft") && session !== data.session;
+      showProposalState(card, data.closed_proposals?.[session] ||
+        (replaced && (data.account_draft ? "superseded" : "withdrawn")));
     }
   }
   if (data.wiki_research?.原件) {
@@ -385,7 +388,7 @@ function renderReply(response, data) {
       sources.append(sourceRow(source, number, inAnalysis));
     }
     receipts.append(sources);
-  } else if (!data.position_proposal && !data.account_proposal && !data.trade_review_proposal &&
+  } else if (!hasPreview && !draftChanged && !data.trade_review_proposal &&
       !data.position_overview && data.tool_calls?.some(call => call.ok)) {
     response.append(element("small", "本轮查询无可展示的引用。"));
   }
@@ -604,32 +607,76 @@ function renderPositionCards(cards, sources, session, reply) {
   return wrapper;
 }
 
-function renderPositionProposal(proposal, chatId, session, task, isAccount = false, accountProposal = null) {
+// 草稿展示更新后的整份快照。只把当前会话和卡片版本交回服务端，不从页面拼装持仓或金额。
+function renderAccountDraft(data) {
+  const { account_draft: draft, session, position_task: task } = data;
+  const chatId = data.chat_id || state.chatId;
   const row = element("div", "", "position-proposal");
-  const label = isAccount ? "账户资金" : accountProposal ? "持仓和账户资金" : "持仓";
-  const button = element("button", task ? "确认并继续策略" : "确认保存", "quiet");
-  button.type = "button";
-  const result = element("small", "点击确认后保存到本机记忆。");
+  const result = element("small", "加粗项为本次更新。确认后一起保存到本机。");
   row.dataset.proposalSession = session;
   result.dataset.proposalResult = "";
   result.setAttribute("role", "status");
-  button.addEventListener("click", async () => {
-    if (state.busy || state.waiting) return;
-    button.disabled = true;
+
+  function group(title, fields, changed) {
+    const values = element("small", "");
+    for (const [key, text] of Object.entries(fields)) {
+      if (values.childNodes.length) values.append(" · ");
+      values.append(changed?.includes(key) ? element("strong", text) : text);
+    }
+    row.append(element("div", title), values);
+  }
+
+  // 旧消息只保留当时的预览和保存状态，不能用旧卡的部分字段覆盖当前账户。
+  const positions = draft?.positions ?? (data.position_proposal ? [data.position_proposal] : []);
+  for (const stock of positions) {
+    group(`${stock.name} · ${stock.symbol}`, {
+      quantity: `总持仓 ${stock.quantity} 股`,
+      average_cost_cny: stock.average_cost_cny == null ? "成本待补充" : `成本 ¥${stock.average_cost_cny}/股`,
+      sellable_quantity: stock.sellable_quantity == null ? "可卖股数待补充" : `可卖 ${stock.sellable_quantity} 股`,
+    }, stock.changed_fields);
+  }
+  const funds = draft ? draft.account : data.account_proposal ?? data.position_proposal;
+  if (funds?.account_value_cny != null || funds?.available_cash_cny != null) {
+    group("账户资金", {
+      account_value_cny: funds.account_value_cny == null ? "总资产待补充" : `总资产 ¥${funds.account_value_cny}`,
+      available_cash_cny: funds.available_cash_cny == null ? "可用现金待补充" : `可用现金 ¥${funds.available_cash_cny}`,
+    }, draft?.changed_funds);
+  }
+  if (!draft) {
+    result.textContent = "旧版确认卡仅供查看。如需保存，请重新说明持仓或资金。";
+    row.append(result);
+    return row;
+  }
+
+  row.dataset.accountDraft = "";
+  const save = element("button", task ? "确认并继续策略" : "确认保存", "quiet");
+  const discard = element("button", "撤回整张卡", "text-button");
+  save.type = discard.type = "button";
+  save.addEventListener("click", () => submit(true));
+  discard.addEventListener("click", () => submit(false));
+  row.append(save, discard, result);
+  return row;
+
+  async function submit(confirm) {
+    if (state.busy || state.waiting || state.chatId !== chatId || !row.hasAttribute("data-account-draft")) return;
     state.busy = true;
     state.running = true;
     syncControls();
     renderDebug();
-    result.textContent = "正在保存" + label + (task ? "并继续原策略…" : "…");
+    result.textContent = confirm ? (task ? "正在保存并继续原策略…" : "正在保存…") : "正在撤回…";
     try {
-      const path = isAccount ? "/api/account/confirm" : "/api/position/confirm";
-      const data = await workspaceRequest(path, { chat_id: chatId, session });
-      result.textContent = label + "已保存到本机。" + (data.task_notice || "");
-      button.hidden = true;
-      const next = data.continuation;
+      const path = confirm ? "/api/account/confirm" : "/api/account/discard";
+      const receipt = await workspaceRequest(path, { chat_id: chatId, session });
+      if (receipt.status !== (confirm ? "saved" : "withdrawn")) throw new Error("未收到操作回执，请刷新后核对。");
+      showProposalState(row, receipt.status);
+      if (Array.isArray(receipt.tasks)) state.tasks = receipt.tasks;
+      if (receipt.task_notice) result.textContent += receipt.task_notice;
+      if (!confirm) return;
+      memoryView.loaded = false;
+      const next = receipt.continuation;
       if (next && state.chatId === chatId) {
-        if (!next.reply.session) {
-          result.textContent += next.reply.error || "原策略暂未能继续。";
+        if (!next.reply?.session) {
+          result.textContent += next.reply?.error || "原策略暂未能继续。";
         } else {
           state.latest = next.reply;
           state.routing = next.reply.routing_state ?? state.routing;
@@ -641,25 +688,14 @@ function renderPositionProposal(proposal, chatId, session, task, isAccount = fal
         }
       }
     } catch (error) {
-      result.textContent = error.message || "暂时无法保存。";
-      button.disabled = false;
+      result.textContent = error.message || "操作未完成，请刷新后核对。";
     } finally {
       state.busy = false;
       state.running = false;
       syncControls();
       renderDebug();
     }
-  });
-  const cost = proposal.average_cost_cny == null ? "成本待补充" : `成本 ¥${proposal.average_cost_cny}/股`;
-  const sellable = proposal.sellable_quantity == null ? "可卖股数待补充" : `可卖 ${proposal.sellable_quantity} 股`;
-  row.append(element("p", isAccount ? "保存证券账户资金？" :
-    `保存 ${proposal.name} 的当前持仓 · 总持仓 ${proposal.quantity} 股 · ${cost} · ${sellable}？`));
-  const funds = accountProposal ?? proposal;
-  const account = [funds.account_value_cny == null ? "" : `总资产 ¥${funds.account_value_cny}`,
-    funds.available_cash_cny == null ? "" : `可用现金 ¥${funds.available_cash_cny}`].filter(Boolean);
-  if (account.length) row.append(element("small", account.join(" · ")));
-  row.append(button, result);
-  return row;
+  }
 }
 
 // 确认卡和已保存的复盘使用同一份成交与原计划展示。

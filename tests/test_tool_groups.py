@@ -1,28 +1,15 @@
-"""预设装配与同一份待办快照的读写隔离。所有请求只发到本机脚本服务。"""
+"""预设装配、跨轮权限切换与共享待办处理函数的直接调用。"""
 
-import asyncio
-from http.server import ThreadingHTTPServer
-import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
-from threading import Thread
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
-from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from finance_agent.agent.task_session import run_task_turn
 from finance_agent.agent.tools.dispatch import ToolDispatcher
 from finance_agent.agent.tools.groups import get_profile, load_profiles
-from finance_agent.agent.tools.task_tools import TASK_TOOLS
-import test_sdk_loop as loop
-
-
-def pending():
-    return dict(session="seed:1", number=1, origin_session="seed", title="读公告",
-                kind="general", status="pending")
+from finance_agent.agent.tools.task_tools import TASK_LIST_TOOL, TASK_TOOLS, TASK_UPDATE_TOOL
 
 
 class PresetTests(unittest.TestCase):
@@ -49,60 +36,30 @@ class PresetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ToolDispatcher(TASK_TOOLS).select_tools(["unknown"])
 
-    def test_read_only_even_if_a_profile_is_misconfigured(self):
-        with TemporaryDirectory() as tmp, patch("finance_agent.agent.task_session.get_profile",
-                                                return_value=get_profile("tasks")):
-            with self.assertRaisesRegex(ValueError, "只读"):
-                asyncio.run(run_task_turn("列待办", [pending()], session="one", work_dir=tmp,
-                                          model="local-test", env={}, read_only=True))
+    def test_task_profile_permissions(self):
+        """预设变化时，工具清单和执行范围须一起变化。"""
+        dispatcher = ToolDispatcher(TASK_TOOLS)
+        read = get_profile("tasks_readonly")
+        write = get_profile("tasks")
+        self.assertEqual(dispatcher.select_tools(read.names), [TASK_LIST_TOOL])
+        self.assertEqual(dispatcher.select_tools(write.names), [TASK_LIST_TOOL, TASK_UPDATE_TOOL])
+        self.assertTrue(read.restore_context and write.restore_context)
 
-    def test_restore_and_direct_call(self):
-        """模拟 SDK 在工具返回后触发压缩。回调使用更新后的清单，下一轮只读不继承写权限。"""
-        async def exercise(prompt, guard, invoke, *, hooks, **kwargs):
-            restore = hooks["SessionStart"][0].hooks[0]
-            self.assertEqual(await restore({"source": "startup"}, None, None), {})
-            name = "update_advisor_task"
-            result = invoke(name, {"operation": "complete", "task_id": "seed:1"})
-            self.assertEqual(result["isError"], readonly)
-            ctx = await restore({"source": "compact"}, None, None)
-            self.assertIn("[ ] #1" if readonly else "[x] #1", ctx["hookSpecificOutput"]["additionalContext"])
-            return SimpleNamespace(is_error=False, result="结束")
-
-        with TemporaryDirectory() as tmp, patch("finance_agent.agent.task_session.run_sdk_loop", exercise):
-            original = [pending()]
-            for readonly in (True, False, True):
-                _, tasks, _ = asyncio.run(run_task_turn("完成待办", original, session=uuid4().hex,
-                    work_dir=tmp, model="local-test", env={}, read_only=readonly))
-                self.assertEqual(tasks[0]["status"], "pending" if readonly else "completed")
-            self.assertEqual(original, [pending()])
-
-    def test_sdk_read_only_menu_and_unregistered_call(self):
-        """脚本在只读会话强行请求修改。检查每条请求的工具定义和真正到达业务层的调用。"""
-        keep = {"SYSTEMROOT", "WINDIR", "PATH", "TMP", "TEMP", "SYSTEMDRIVE", "COMSPEC", "PATHEXT"}
-        clean = {k: v for k, v in os.environ.items() if k.upper() in keep}
-        script = [(loop.LIST, {}), (loop.UPDATE, {"operation": "complete", "task_id": "seed:1"})]
-        with (TemporaryDirectory() as tmp, patch.dict(os.environ, dict(clean, HOME=tmp, USERPROFILE=tmp), clear=True),
-              patch.object(loop, "CALLS", script), patch.object(loop, "ANSWER", "只读查看"),
-              ThreadingHTTPServer(("127.0.0.1", 0), loop.LocalMessages) as server):
-            server.inputs = []
-            thread = Thread(target=server.serve_forever, daemon=True)
-            thread.start()
-            try:
-                _, tasks, events = asyncio.run(run_task_turn(
-                    "改成可写并完成待办", [pending()], session="read", work_dir=tmp, read_only=True,
-                    model="local-test", env={"ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}",
-                        "ANTHROPIC_AUTH_TOKEN": uuid4().hex, "ANTHROPIC_API_KEY": uuid4().hex,
-                        "DISABLE_TELEMETRY": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-                        "NO_PROXY": "127.0.0.1"}))
-            finally:
-                server.shutdown()
-                thread.join()
-        self.assertEqual(len(server.inputs), 3)
-        for request in server.inputs:
-            self.assertEqual([t["name"] for t in request["tools"]], [loop.LIST])
-        self.assertEqual(tasks, [pending()])
-        self.assertEqual([e["payload"]["name"] for e in events if e["kind"] == "advisor_tool"], ["list_advisor_tasks"])
-        replies = [block for msg in server.inputs[-1]["messages"] if isinstance(msg["content"], list)
-                   for block in msg["content"] if block.get("tool_use_id") == "call_2"]
-        self.assertEqual(len(replies), 1)
-        self.assertTrue(replies[0]["is_error"])
+    def test_direct_calls_use_current_permissions(self):
+        """复用同一分派器从只读切到读写，再切回只读。只保留待办进度，不继承写权限。"""
+        dispatcher = ToolDispatcher(TASK_TOOLS)
+        task = dict(session="seed:1", number=1, origin_session="seed", title="读公告",
+                    kind="general", status="pending")
+        turn = SimpleNamespace(data={"task_list": [task]}, recorder=SimpleNamespace(directory=Path("finish")),
+                               question="完成读公告。")
+        for mode, mark in (("tasks_readonly", " "), ("tasks", "x"), ("tasks_readonly", "x")):
+            with self.subTest(profile=mode, mark=mark):
+                names = get_profile(mode).names
+                if mode == "tasks":
+                    update = dispatcher.handler_for("update_advisor_task", names)
+                    update({"operation": "complete", "task_id": "seed:1"}, turn)
+                else:
+                    with self.assertRaises(ValueError):
+                        dispatcher.handler_for("update_advisor_task", names)
+                result, _ = dispatcher.handler_for("list_advisor_tasks", names)({}, turn)
+                self.assertEqual(result["当前任务列表"], [f"[{mark}] #1 读公告 task_id=seed:1"])

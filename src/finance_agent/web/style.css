@@ -91,6 +91,9 @@ small { display: block; color: var(--sub); font-size: .8rem; line-height: 1.55; 
 .position-proposal, .reply-details { border: 1px solid var(--hair); border-radius: 16px; padding: 15px 18px; background: var(--field); margin: 12px 0; }
 .position-proposal { border-left: 3px solid var(--accent); }
 .position-proposal button { margin-top: 10px; }
+.position-proposal .text-button { margin-inline-start: 14px; }
+.position-proposal small + div { margin-top: 8px; }
+.position-proposal small strong { color: var(--ink); }
 .position-proposal [role=status] { margin-top: 6px; }
 .reply-details > summary { font-weight: 600; color: var(--accent); }
 .reply-details[data-state="failed"] .topic-status,
