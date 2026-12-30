@@ -956,7 +956,9 @@ async function refreshPublicTopics(chatId) {
         prior.delete(task.id);
         continue;
       }
-      const result = task.result || {};
+      // 取消与最后一份回执可能交错。保留原始记录，恢复对话时不展示迟到的报告。
+      const result = task.state === "cancelled" && task.result?.report
+        ? { ...task.result, report: null, handoff: null } : (task.result || {});
       const active = task.state === "running" || task.state === "cancelling";
       const card = element("details", "", "reply-details");
       card.dataset.task = task.id;
@@ -974,6 +976,13 @@ async function refreshPublicTopics(chatId) {
       card.append(heading);
       card.append(element("p", request.public_question));
       card.append(element("p", `资料期间 ${request.period} · 发布截止 ${request.published_through} · ${request.allow_web ? "可补查公开网页" : "只查公开披露原件"}`));
+      if (task.state === "proposed") {
+        const names = { filings: "定期报告", announcements: "公告" };
+        const sources = (request.required_sources ?? []).map(kind => names[kind] ?? kind).join("及");
+        // PublicTopic 省略默认允许的字段。这里只展示权限，实际入库以研究结果为准。
+        const wiki = request.allow_wiki_save === false ? "禁止保存研究 Wiki" : "允许保存研究 Wiki";
+        card.append(element("p", `报告期末 ${request.report_period_end || "未指定"} · 检索范围 ${sources || "未指定"} · ${wiki}`));
+      }
       if (request.unverified_premise) card.append(element("p", "待核前提 · " + request.unverified_premise));
       request.deliverables.forEach(item => card.append(element("div", "· " + item)));
       (request.publication_dates_for || []).forEach(title =>
@@ -1259,28 +1268,39 @@ async function refreshChats() {
   }
 }
 
-function confirmChatDeletion(chat) {
-  const dialog = byId("chat-delete-dialog");
-  dialog.dataset.chatId = chat.chat_id;
-  dialog.returnValue = "cancel";
-  byId("chat-delete-name").textContent = chat.title;
-  dialog.showModal();
-}
-
-byId("chat-delete-dialog").addEventListener("close", event => {
-  const dialog = event.currentTarget;
-  if (dialog.returnValue === "trash") changeChatVisibility(dialog.dataset.chatId, "trash");
-});
-
-async function changeChatVisibility(chatId, action) {
+// 侧栏可删除非当前聊天。按目标会话查运行状态，确认只对弹窗打开时的专题版本生效。
+async function confirmChatDeletion(chat) {
   if (state.busy) return;
   state.busy = true;
   syncControls();
   try {
-    await workspaceRequest(`/api/chats/${chatId}/${action}`, {});
+    const { running } = await workspaceRequest("/api/chats/" + chat.chat_id + "/trash");
+    const dialog = byId("chat-delete-dialog");
+    byId("chat-delete-name").textContent = chat.title;
+    byId("chat-delete-warning").hidden = !running;
+    byId("chat-delete-confirm").textContent = running ? "终止研究并删除" : "移入最近删除";
+    dialog.querySelector("form").onsubmit = event => {
+      if (event.submitter?.value === "trash") changeChatVisibility(chat.chat_id, "trash", running);
+    };
+    dialog.showModal();
+  } catch (error) {
+    byId("history-note").textContent = error.message || "无法核对研究状态，请稍后再试。";
+  } finally {
+    state.busy = false;
+    syncControls();
+  }
+}
+
+async function changeChatVisibility(chatId, action, running = null) {
+  if (state.busy) return;
+  state.busy = true;
+  syncControls();
+  try {
+    await workspaceRequest(`/api/chats/${chatId}/${action}`, running || {});
     if (action === "trash" && state.chatId === chatId) resetChat();
     await refreshChats();
-    byId("history-note").textContent = action === "trash" ? "已移入最近删除。" : "会话已恢复。";
+    byId("history-note").textContent = running ? "已请求终止研究，对话已移入最近删除。" :
+      action === "trash" ? "已移入最近删除。" : "会话已恢复。";
   } catch (error) {
     byId("history-note").textContent = error.message || "会话操作失败。";
   } finally {
