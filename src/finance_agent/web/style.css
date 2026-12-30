@@ -96,6 +96,7 @@ small { display: block; color: var(--sub); font-size: .8rem; line-height: 1.55; 
 .position-proposal small strong { color: var(--ink); }
 .position-proposal [role=status] { margin-top: 6px; }
 .reply-details > summary { font-weight: 600; color: var(--accent); }
+.topic-reply { display: block; margin-top: .45em; font-weight: 400; white-space: pre-wrap; color: var(--ink); }
 .reply-details[data-state="failed"] .topic-status,
 .reply-details[data-state="timed_out"] .topic-status { color: var(--danger); }
 .topic-status.is-active {

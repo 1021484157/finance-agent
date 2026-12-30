@@ -2,6 +2,29 @@
 [groups]
 task_read = ["list_advisor_tasks"]
 task_write = ["update_advisor_task"]
+market = ["lookup_stock_data"]
+web = ["search_public_info"]
+focus = ["set_discussion_stocks"]
+personal_notes = ["read_advisor_memory", "read_chat_pdf"]
+wiki_read = ["read_research_wiki"]
+history = ["read_chat_history"]
+report_lookup = ["collect_research_pdf"]
+account = ["get_advisor_position", "prepare_account_changes"]
+trades = ["list_trade_plans", "prepare_trade_review"]
+topic_draft = ["prepare_deep_research"]
+topic_result = ["read_deep_research"]
+wiki_write = ["submit_research_note"]
+math = ["calculate"]
+strategy = ["submit_strategy"]
+
+# 公开专题使用独立的 finance 服务。Skill 和受限 Read 由研究入口单独授权。
+disclosures = ["collect_public_sources", "open_disclosure"]
+progress = ["get_collection_status"]
+archive = ["search_evidence_archive", "reuse_evidence_archive"]
+document = ["search_document", "read_document_pages", "submit_document_extraction"]
+plan = ["update_collection_plan"]
+public_web = ["search_public_web", "read_web_page"]
+delivery = ["submit_topic_report"]
 
 [profiles.tasks]
 groups = ["task_read", "task_write"]
@@ -10,3 +33,44 @@ restore_context = true
 [profiles.tasks_readonly]
 groups = ["task_read"]
 restore_context = true
+
+[profiles.chat]
+groups = [
+    "market", "web", "focus", "personal_notes", "wiki_read", "history", "report_lookup",
+    "account", "trades", "topic_draft", "topic_result", "wiki_write",
+    "task_read", "math", "task_write", "strategy",
+]
+skills = true
+wiki_overview = true
+restore_context = true
+
+[profiles.draft]
+groups = ["topic_draft"]
+
+# 独立的本地访谈和模拟行情入口。服务端仍检查外部访问权限。
+[profiles.local_interview]
+groups = ["focus", "history", "account", "trades", "wiki_write", "task_read", "math", "task_write", "strategy"]
+skills = true
+restore_context = true
+
+[profiles.local_account]
+groups = ["focus", "wiki_read", "history", "account", "wiki_write", "task_read", "math", "task_write", "strategy"]
+skills = true
+wiki_overview = true
+restore_context = true
+
+[profiles.local_market]
+groups = ["focus", "wiki_read", "history", "account", "market", "wiki_write", "task_read", "math", "task_write", "strategy"]
+skills = true
+wiki_overview = true
+restore_context = true
+
+# 只允许已确认可用的来源。收尾预设限制执行，不重新启动研究会话。
+[profiles.research]
+groups = ["disclosures", "progress", "archive", "document", "plan", "public_web", "delivery"]
+
+[profiles.research_disclosures]
+groups = ["disclosures", "progress", "archive", "document", "plan", "delivery"]
+
+[profiles.research_closing]
+groups = ["progress", "delivery"]

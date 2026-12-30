@@ -973,6 +973,12 @@ async function refreshPublicTopics(chatId) {
       const status = element("span", topicStatus(task), "topic-status");
       if (active) status.classList.add("is-active");
       heading.append(status);
+      // 主助手续答跟随已核对的原卡。折叠时也能阅读，引用和原文仍只在报告内展开。
+      const reply = typeof result.assistant_reply === "string" ? result.assistant_reply.trim() : "";
+      if (task.state === "finished" && result.handoff === "verified" && result.report &&
+          result.report.delivery !== "reviewed_partial" && reply && reply !== result.report.body?.trim()) {
+        heading.append(element("span", reply, "topic-reply"));
+      }
       card.append(heading);
       card.append(element("p", request.public_question));
       card.append(element("p", `资料期间 ${request.period} · 发布截止 ${request.published_through} · ${request.allow_web ? "可补查公开网页" : "只查公开披露原件"}`));
