@@ -25,14 +25,13 @@
 引用核验能帮助读者查清材料出处。报告和 Wiki 中的自然语言金额由模型核对。引用通过仍可能出现单位换算错误，也无法保证分析结论成立。
 
 <details>
-<summary>代码入口与离线复验</summary>
+<summary>代码入口</summary>
 
 公开版可以独立核对报告引用。完整研究执行器尚未公开。
 
 - [研究计划](../src/finance_agent/agent/deep_research/plan.py) 保存交付项和计划版本。
 - [引用编号](../src/finance_agent/agent/deep_research/report_references.py) 把短号映射回实读片段，保留跨页表格的两个出处。
 - [财报核验](../src/finance_agent/domain/financial_documents.py) 识别报告期末，返回通过核验的公告记录。[报告提交](../src/finance_agent/agent/deep_research/report.py) 直接使用该记录的标题和链接。
-- [财报测试](../tests/test_filing_evidence.py) 用模拟公告检查同日、同编号的重复记录，调换顺序后仍应引用标题完整且通过核验的那条。
 
 </details>
 

@@ -17,7 +17,7 @@
 
 短目录只需要页数和书签。读一份 1000 页的 PDF，知道位置就直接读第 900 页。只知道大致章节时，可以指定第 890～910 页检索。换范围仍共用同一份文件的扫描额度，已解析的页面可以复用。**程序解析的范围与工具实际返回的原文分开记录。**
 
-[通用阅读器](../src/finance_agent/documents/pdf.py)负责定位、提取和回读。[财报核验](../src/finance_agent/domain/financial_documents.py)只处理已读片段。可用 [合成千页 PDF 测试](../tests/test_document_reading.py) 查看定点阅读、范围检索和版本隔离，依赖 `pypdf` 和 `pydantic`。
+[通用阅读器](../src/finance_agent/documents/pdf.py)负责定位、提取和回读。[阅读回执](../src/finance_agent/documents/core.py)登记实际返回的片段。[财报核验](../src/finance_agent/domain/financial_documents.py)依据回执检查表头、金额行和原件版本。阅读 PDF 依赖 `pypdf` 和 `pydantic`。
 
 ## 在阅读过程中积累索引
 

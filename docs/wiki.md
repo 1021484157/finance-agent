@@ -51,10 +51,8 @@
 <details>
 <summary>代码入口</summary>
 
-- `src/finance_agent/agent/tools/memory.py` 中的 `prepare_wiki_synthesis` 核对保存意图和每条判断引用的本轮阅读记录。
-- `src/finance_agent/memory/wiki.py` 中的 `synthesis_sources` 沿依赖回到原始证据，`needs_review` 逐项检查依据是否仍可用，`save_research_note` 处理版本修订。
-- `src/finance_agent/memory/wiki_catalog.py` 生成目录属性。`src/finance_agent/memory/wiki_search.py` 中的 `rank_notes` 负责候选排序。
-- `tests/test_advisor_wiki.py` 中的 `test_synthesis_dependencies_correction_and_historical_versions` 覆盖概括引用、重复依据、循环引用、更正与历史版本。
+- [目录](../src/finance_agent/memory/wiki_catalog.py)生成笔记的目录属性，[检索](../src/finance_agent/memory/wiki_search.py)为候选笔记排序。
+- [笔记存储与复核](../src/finance_agent/memory/wiki.py)沿概括笔记的依赖回到原始证据，检查依据是否需要复核，并保存修订版本。
 
 </details>
 
