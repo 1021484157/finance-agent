@@ -1,4 +1,4 @@
-"""财报原文的表头、科目、金额候选和引用核验。只消费已读片段，不读取文件或调用模型。"""
+"""识别报告期末，核验公告披露信息和财报原文中的表头、科目、金额候选与引用。只使用已有记录和实读片段。"""
 from copy import deepcopy
 from dataclasses import replace
 from decimal import Decimal
@@ -21,6 +21,30 @@ METRICS = {
 }
 UNITS = {'元': 1, '千元': 1000, '万元': 10000, '百万元': 1000000, '亿元': 100000000}
 ROW_UNIT = re.compile(rf'^\s*[（(]\s*(?:人民币\s*)?(?P<unit>{"|".join(UNITS)})\s*[）)]')
+
+
+def report_period_end(title):
+    """从已支持的报告标题识别报告期；不能识别时返回空值，不编造期间。"""
+    matches = re.findall(r'(20\d{2})年(半年度|第一季度|一季度|第三季度|三季度|年度)报告',
+                         re.sub(r'\s+', '', title or ''))
+    ending = {'第一季度': '03-31', '一季度': '03-31', '半年度': '06-30',
+              '第三季度': '09-30', '三季度': '09-30', '年度': '12-31'}
+    periods = {year + '-' + ending[label] for year, label in matches}
+    return next(iter(periods)) if len(periods) == 1 else None
+
+
+def find_disclosure_publication(record, symbol, reference, cutoff) -> dict | None:
+    """返回首条通过核验的公告，供报告直接取标题和链接。同编号、同日的条目也可能不同。"""
+    day = reference.publication_date.isoformat()
+    if (record.kind != 'announcements' or record.symbol != symbol or day > cutoff
+            or not record.source_uri.startswith('https://www.cninfo.com.cn/new/fulltextSearch/full?')):
+        return None
+    for item in record.payload.get('items', []):
+        if (item.get('symbol') == symbol and item.get('document_id') == reference.document_id
+                and item.get('publication_date') == day and item.get('title') and re.fullmatch(
+                    rf'https://static\.cninfo\.com\.cn/finalpage/{day}/\d+\.pdf', item.get('url', ''), re.IGNORECASE)):
+            return item
+    return None
 
 
 class Candidate(BaseModel):
