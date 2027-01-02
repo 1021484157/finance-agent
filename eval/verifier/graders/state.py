@@ -13,7 +13,8 @@ def result(status, reason, *refs):
 
 def compare(actual, expected, key=""):
     """对象按声明字段比较。金额允许等值小数，不能把缺字段、null、0 和 False 混为一谈。"""
-    if actual is MISSING:
+    # 题面入口会拒绝空对象。直接调用时，没有具体比较字段也无法给出结论。
+    if actual is MISSING or expected == {}:
         return "unknown"
     if isinstance(expected, dict) and isinstance(actual, dict):
         marks = {compare(actual.get(k, MISSING), v, k) for k, v in expected.items()}

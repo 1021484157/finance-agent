@@ -19,3 +19,9 @@ credentials.json
 /tmp/
 /build/
 /dist/
+
+# 本机评测题面、历史基线和运行回执
+/eval/data/
+/eval/datasets/
+/eval/baseline/
+/eval/out/

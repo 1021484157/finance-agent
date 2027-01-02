@@ -9,9 +9,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "eval"), str(ROOT / "src")]
 
-from verifier import Verifier, validate_dataset
+from verifier import Verifier
 from verifier.graders.state import compare
-from verifier.schema import digest, parse_json, require
+from verifier.schema import CaseBank, digest, parse_json, require, validate_comparison
 from verifier.trace import summarize
 
 
@@ -36,7 +36,11 @@ def verify_suite(root, definition):
     cases = read(definition)
     require(isinstance(cases, list) and cases and len({c["id"] for c in cases}) == len(cases), "套件为空或题号重复")
     for case in cases:
-        require(case["turns"] and all(step.get("expect") for step in case["turns"]), "每轮都需要实际断言")
+        require(case["turns"], "缺少待复核轮次")
+        for number, step in enumerate(case["turns"], 1):
+            require(isinstance(step.get("expect"), dict), "每轮都需要实际断言")
+            validate_comparison(step["expect"], f"{case['id']}.turns.{number}.expect")
+    for case in cases:
         reports, mismatches = [], []
         for step in case["turns"]:
             report = summarize(root, step["session"], step.get("response"))
@@ -56,8 +60,9 @@ def verify_suite(root, definition):
 
 def _dataset(args):
     document = read(args.dataset)
-    cases = validate_dataset(document)
-    require(not set(args.case) - {c["id"] for c in cases} and len(args.case) == len(set(args.case)), "重复或未知题号")
+    bank = CaseBank([document])
+    cases = document["cases"]
+    require(set(args.case) <= bank.cases.keys() and len(args.case) == len(set(args.case)), "重复或未知题号")
     ids = [c["id"] for c in cases if (not args.case or c["id"] in args.case)
            and (not args.ability or args.ability in c["metadata"].get("abilities", []))
            and (not args.scene or c["metadata"].get("scene") == args.scene)]
@@ -69,8 +74,8 @@ def _dataset(args):
             for c in cases if c["id"] in ids]}, 0
     rows = read(args.records)
     reviews = read(args.reviews) if args.reviews else {}
-    report = Verifier().verify_batch(document, rows if isinstance(rows, list) else [rows], ids=ids,
-                                     reviews=reviews, checks=args.check)
+    records = rows if isinstance(rows, list) else [rows]
+    report = Verifier().verify_groups(bank, records, ids=ids, reviews=reviews, checks=args.check)[document["name"]]
     report["evaluation_version"] = evaluation_version(args.dataset)
     return report, int(report["counts"]["pass"] != report["total"])
 

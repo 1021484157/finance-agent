@@ -4,7 +4,7 @@ from .evidence import Evidence
 from .graders.semantic import assess, judgment, llm_judge
 from .graders.state import result
 from .registry import REGISTRY
-from .schema import digest, fields, require, text, validate_case, validate_dataset
+from .schema import CaseBank, digest, fields, require, text, validate_case
 
 
 class Verifier:
@@ -114,10 +114,15 @@ class Verifier:
 
     def verify_batch(self, document, records, *, ids=(), checks=(), reviews=None):
         """冻结所选分母，缺测保留。先排除错题及跨题回执复用，再逐题进入同一流程。"""
-        cases = validate_dataset(document)
-        keys = {c["id"] for c in cases}
-        require(len(ids) == len(set(ids)) and set(ids) <= keys, "题号重复或不在本集合")
-        selected = [c for c in cases if not ids or c["id"] in ids]
+        bank = CaseBank([document])
+        return self.verify_groups(bank, records, ids=ids, checks=checks, reviews=reviews)[document["name"]]
+
+    def verify_groups(self, bank, records, *, ids=(), checks=(), reviews=None):
+        """对同一批题目统一核对回执归属，全部核对后才调用裁判，按原题集分别汇总。"""
+        keys = bank.cases.keys()
+        chosen = set(ids)
+        require(len(ids) == len(chosen) and chosen <= keys, "题号重复或不在本集合")
+        selected = [case for key, case in bank.cases.items() if not chosen or key in chosen]
         if checks:
             require(len(selected) == 1, "按项目复验请指定单题")
             require(set(checks) <= {c["id"] for c in selected[0]["evaluation"]["checks"]}, "未知检查项")
@@ -144,9 +149,10 @@ class Verifier:
                 seen.update(sessions)
                 prepared[key] = facts
 
-        results = []
+        groups = {}
         for case in selected:
             key = case["id"]
+            results = groups.setdefault(bank.sources[key], [])
             if key not in by_case:
                 results.append(dict(id=key, status="pending", missing=True, checks=[]))
             elif key in failed:
@@ -156,9 +162,15 @@ class Verifier:
                     results.append(self._score(case, by_case[key], prepared[key], checks, reviews.get(key)))
                 except Exception as exc:
                     results.append(self._unscored(key, "verification", exc))
+        return {name: self._report(bank.documents[name], rows, checks) for name, rows in groups.items()}
+
+    @staticmethod
+    def _report(document, results, checks):
+        """缺测题仍在分母里。别名和局部复验不计算整卷通过率。"""
+        cases = document["cases"]
         total = len(results)
         counts = {s: sum(r["status"] == s for r in results) for s in ("pass", "partial", "fail", "pending")}
-        full = len(selected) == len(cases) and not checks and not any(c["metadata"].get("alias_of") for c in cases)
+        full = total == len(cases) and not checks and not any(c["metadata"].get("alias_of") for c in cases)
         return dict(dataset=document["name"], dataset_sha256=digest(document), full=full, total=total,
                     counts=counts, missing=[r["id"] for r in results if r.get("missing")],
                     errors=[dict(id=r["id"], **r["error"]) for r in results if "error" in r],

@@ -36,6 +36,14 @@ def fields(obj, required, optional=()):
     require(not missing and not unknown, f"字段缺失 {sorted(missing)}，额外字段 {sorted(unknown)}")
 
 
+def validate_comparison(value, path):
+    """逐字段匹配的对象必须声明要核对的内容。列表按整体比较，空列表也是有效预期。"""
+    if isinstance(value, dict):
+        require(value, f"{path} 为空对象，请指定要比较的字段")
+        for key, child in value.items():
+            validate_comparison(child, f"{path}.{key}")
+
+
 def _interaction(spec):
     mode = spec.get("mode") if isinstance(spec, dict) else None
     if mode == "fixed":
@@ -120,11 +128,14 @@ def validate_case(case):
             require(all(map(text, check["target"].split("."))), "字段路径存在空段")
             require("expected" in check or "count" in check, "检查必须提供目标值或条数")
             require("expected" not in check or check.get("count", 1) == 1, "同时核对字段时需要唯一匹配")
-            require(check.get("expected") != {}, "目标对象需声明具体字段")
             if "where" in check:
-                require(isinstance(check["where"], dict) and check["where"], "选择条件不能为空")
+                require(isinstance(check["where"], dict), "选择条件必须是对象")
         if kind == "trace_match":
-            require(isinstance(check["expected"], dict) and check["expected"], "缺少 Trace 断言")
+            require(isinstance(check["expected"], dict), "Trace 断言必须是对象")
+        if kind in ("outcome_match", "state_match", "trace_match"):
+            for field in ("expected", "where"):
+                if field in check:
+                    validate_comparison(check[field], f"{check['id']}.{field}")
         if kind == "confirm_sequence":
             sequence = check["expected"]
             require(isinstance(sequence, list) and sequence and all(s in ("saved", "rejected") for s in sequence),
@@ -156,3 +167,23 @@ def validate_dataset(document):
             raise ValueError(f"{key} · {exc}") from exc
         seen.add(case["id"])
     return cases
+
+
+class CaseBank:
+    """一批题目的已校验索引。保留每个原始题集，分别计算版本和分母。"""
+
+    def __init__(self, documents):
+        self.documents = {}
+        self.cases = {}
+        self.sources = {}
+        for document in documents:
+            cases = validate_dataset(document)
+            name = document["name"]
+            require(name not in self.documents, "题集名称重复")
+            self.documents[name] = document
+            for case in cases:
+                key = case["id"]
+                require(key not in self.cases, f"跨题集重复题号 {key}")
+                self.cases[key] = case
+                self.sources[key] = name
+        require(self.documents, "未提供题集")
