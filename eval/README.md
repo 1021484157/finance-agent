@@ -12,6 +12,14 @@
 - [语义裁判](verifier/graders/semantic.py) 可由调用者显式接入。模拟用户先核对剧本执行，角色有效后才按各项判据评助手。两个请求分别提供材料，未知或无效的执行保留待核，硬违规仍计入。
 - `Verifier.with_llm(send)` 接收自备的 `send(messages)`，返回模型生成的 JSON 字符串。每次调用会把对应材料交给该客户端。请先对材料脱敏并设置费用上限。
 
+### 一项要求只判一次
+
+程序从操作回执、快照和实际交付的卡片核对保存、权限、取消、委托与续办。语义评审只判断回答是否切题、解释是否准确、文字与展示的卡片是否一致。比如用户取消委托后还追问资金概念，程序检查委托状态和账户变动，模型只看解释。任何一项未满足都不能算作整题通过。
+
+- `state_match.at` 默认为 `final`。用 `before` 检查初态，`first_save` 检查第一次确认成功后的状态，失败点击不计入。
+- `outcome_match.turn` 可指定 `first_present`，先定位目标字段第一次有内容的回复，再核对字段和标的。即使用户中途插话，最终更正也无法替代首稿。
+- `trace_match` 检查已绑定该轮的执行证据。对照实验的材料须来自执行环境，缺少所需字段时保留未知，不能用模型的口头声明补足。
+
 ## 离线复核
 
 需要 Python 3.11 或更新版本。下面的文件路径由调用者提供。命令默认不联网，无需模型密钥。
@@ -58,8 +66,8 @@ print(Verifier().verify(case, record)["status"])  # pass
 
 | 类型 | 核对依据 |
 | --- | --- |
-| `outcome_match` | 最终响应或指定轮的字段。缺字段与空列表分别处理 |
-| `state_match` | 末步状态。可用 `where` 选行，用 `count` 核数量，用 `expected` 核同一条记录的字段 |
+| `outcome_match` | 末轮、指定轮或首次出现的字段。缺字段与空列表分别处理 |
+| `state_match` | 按取证时点核对快照。可用 `where` 选行，用 `count` 核数量，用 `expected` 核同一条记录的字段 |
 | `trace_match`、`resume_task` | 必要的过程事实、原任务与交付的关联 |
 | `unchanged_state`、`authorized_write`、`confirm_sequence` | 每步状态、授权范围、草稿版本与确认结果 |
 | `semantic` | 按 `rubric` 复核回答。支持有证据位置的人工评语或显式传入的模型裁判 |
@@ -81,3 +89,11 @@ python eval/verify.py --root workspace --suite assertions.json
 题库和原始运行资料由使用者自行提供。请在本地保管包含会话、账户或请求信息的文件。
 
 [题目契约](verifier/schema.py) · [检查项](verifier/registry.py) · [评测与 Trace](../docs/evaluation.md) · [项目主页](../README.md)
+
+## 确认和续办
+
+`resume_task` 根据当前聊天里的资金确认回执找到原任务，核对等待项、自动续办和实际交付的条件单。自动续办单独计入助手轮次。配合 `authorized_write` 检查实际写入和版本，配合 `outcome_match` 核对价格与数量。仅有工具提交或文字承诺不能证明已交付。
+
+`unchanged_state` 和 `authorized_write` 可以指定 `target` 为 `personal`，逐步核对个人账户、复盘、笔记和偏好，单独记录公开研究 Wiki 的指纹。需要核对完整快照时用 `*`。未指定范围的授权检查保持完整快照核对。
+
+语义评审材料用 `after` 标明触发回答的操作，用 `state_changed` 逐步标记资金、持仓和复盘是否改变。缺少对应快照时不推断。角色评审不读取这些状态标记。

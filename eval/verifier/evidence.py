@@ -99,21 +99,24 @@ class Evidence:
         return f"turn.{number}", self.turns[number - 1]
 
     def materials(self, *, actor=False):
-        """按角色准备材料。点击关联到原草稿轮次，不发送本地会话号、持仓底表或用户提示词。"""
+        """按角色准备可见答卷。程序单独核对原始 Trace、任务状态及交付，裁判看不到执行错误或评分结论。"""
         visible = ("answer", "position_cards", "account_draft", "trade_review_proposal", "proposal_status")
         if not actor:
-            visible += ("reply_quality", "sources", "reading_receipt", "submitted_task_id", "wiki_sources")
+            visible += ("sources", "reading_receipt", "wiki_sources")
         result, sessions = {}, {}
+        previous = self.before
         for ref, item in self.refs.items():
             if ref.startswith("turn."):
                 reply = item["outcome"]
                 sessions[reply["session"]] = ref
                 row = {k: reply[k] for k in visible if k in reply}
+                row["after"] = item["operation"]
                 if actor:
                     row["speaker"] = "assistant"
-                    row["after"] = item["operation"]
                 else:
                     row["question"] = item["question"]
+                    if item["question"] is None and reply.get("system_action_kind"):
+                        row["system_action_kind"] = reply["system_action_kind"]
                 draft = row.get("account_draft")
                 if isinstance(draft, dict):
                     # 验证用的版本戳只交给程序。裁判核对用户实际看到的数值和变更字段。
@@ -125,16 +128,20 @@ class Evidence:
                                     if k in draft["account"]} if isinstance(draft.get("account"), dict) else None,
                         "changed_funds": draft.get("changed_funds"),
                     }
-                if not actor:
-                    trace = item["trace"] or {}
-                    row["trace"] = {k: trace[k] for k in ("evidence", "run_status", "successful_tools",
-                        "task_transitions", "tool_errors", "account_gaps", "topic_text_delivered") if k in trace}
             else:
                 row = dict(path=item["path"], status=item["status"], result=item["data"].get("status"))
                 if actor:
                     row["speaker"] = "user"
                     if "question" in item["input"]:
                         row["message"] = item["input"]["question"]
+                else:
+                    # 仅暴露变化标志。缺快照或缺字段时留空，不能据此推断未写入。
+                    current = item.get("after")
+                    if isinstance(previous, dict) and isinstance(current, dict):
+                        row["state_changed"] = {k: digest(previous[k]) != digest(current[k])
+                                                for k in ("account", "positions", "trade_reviews")
+                                                if k in previous and k in current}
+                    previous = current
                 if item["path"].endswith("/confirm"):
                     row["draft_turn"] = sessions.get(item["input"].get("session"))
             result[ref] = row

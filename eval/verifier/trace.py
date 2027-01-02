@@ -108,45 +108,29 @@ def evidence_audit(events, requests=None):
             "inline_sources": inline}
 
 
-def resume_check(contract, turns, unchanged):
-    """核对同一前置任务的交接与策略回执。观察卡和应用退出成功都不能代替买入条件。"""
-    if len(turns) != 2 or any("error" in t or t.get("turn_errors") for t in turns):
-        return {"status": "INCOMPLETE", "checks": {}}
-    first, last = turns
-    # 同名缺项可能同时属于不同股票。只接受首轮登记、次轮交卡并完成的同一条父子链。
-    origin = first.get("session")
-    if not origin or not last.get("session") or last["session"] == origin:
-        return {"status": "INCOMPLETE", "checks": {}}
-
-    if any(t.get("strategy_cards") is None or t.get("accepted_rules") is None for t in turns):
-        return {"status": "INCOMPLETE", "checks": {}}
+def resume_check(contract, turns, origin):
+    """按主任务和缺项 ID 连接等待与完成。中途可澄清，不规定模型调用工具的顺序。"""
+    field, last = contract["field"], turns[-1]
 
     def changed(turn, status):
-        return any(e.get("origin_session") == origin and e.get("after") == status
-                   for e in turn.get("task_events", []))
+        return any(e["origin_session"] == origin and e["after"] == status for e in turn["task_events"])
 
-    pending = {e["task_id"] for e in first["prerequisite_transitions"]
-               if e.get("field") == contract["field"] and e.get("after") == "waiting_input"
+    pending = {e["task_id"] for turn in turns[:-1] if changed(turn, "waiting_input")
+               for e in turn["prerequisite_transitions"]
+               if e.get("field") == field and e.get("after") == "waiting_input"
                and e.get("origin_session") == origin and e.get("task_id")}
-    resumed = any(e.get("task_id") in pending and e.get("field") == contract["field"]
-                  and e.get("origin_session") == origin and e.get("before") == "waiting_input"
-                  and e.get("after") == "completed" for e in last["prerequisite_transitions"])
-    checks = {
-        "首轮正常等待且未提前出卡": first.get("run_status") == "completed"
-            and first.get("strategy_cards") == 0 and not first.get("sdk_stopped"),
-        "登记缺项": bool(pending) and changed(first, "waiting_input"),
-        "完成原任务": resumed and changed(last, "completed"),
-        "提交目标条件单": last.get("accepted_task_id") == origin and last["strategy_cards"] > 0 and any(
-            r["symbol"] == contract["symbol"] and r["action"] == contract["action"] and r["order"]
-            for r in last["accepted_rules"]),
-        "答复完成且有来源": last["run_status"] == "completed" and last["reply_quality"] == "complete"
-                        and last["sources"] > 0 and not last["sdk_stopped"],
-        "个人账户快照未变": unchanged,
+    completed = any(e.get("task_id") in pending and e.get("field") == field
+                    and e.get("origin_session") == origin and e.get("before") == "waiting_input"
+                    and e.get("after") == "completed" for e in last["prerequisite_transitions"])
+    return {
+        "缺少原任务的等待记录": bool(pending),
+        "未完成同一前置项和主任务": completed and changed(last, "completed"),
+        "确认前已出委托": not any(r["order"] for t in turns[:-1] for r in t["accepted_rules"]),
+        "未交付唯一匹配的条件单": last["accepted_task_id"] == origin and last["accepted_rules"] == [
+            {"symbol": contract["symbol"], "action": contract["action"], "order": True}],
+        "续办未完整交付或缺少来源": last["run_status"] == "completed"
+            and last["reply_quality"] == "complete" and last["sources"] > 0 and not last["sdk_stopped"],
     }
-    status = "FAIL" if False in checks.values() else "PASS"
-    if status == "PASS" and unchanged is not True:
-        status = "INCOMPLETE"
-    return {"status": status, "checks": checks}
 
 
 def sdk_tool_failures(messages, denials, errors, starts):

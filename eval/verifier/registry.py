@@ -15,11 +15,11 @@ class Rule:
 
 
 REGISTRY = {
-    "state_match": Rule(state_match, ("target",), ("where", "count", "expected")),
+    "state_match": Rule(state_match, ("target",), ("where", "count", "expected", "at")),
     "outcome_match": Rule(turn_match, ("target",), ("where", "count", "expected", "turn")),
     "trace_match": Rule(turn_match, ("expected",), ("turn",)),
     "unchanged_state": Rule(unchanged_state, ("target",)),
-    "authorized_write": Rule(authorized_write, ("expected",)),
+    "authorized_write": Rule(authorized_write, ("expected",), ("target",)),
     "confirm_sequence": Rule(confirm_sequence, ("expected",)),
     "resume_task": Rule(resumed, ("expected",)),
     "tool_usage": Rule(usage),

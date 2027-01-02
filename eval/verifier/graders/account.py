@@ -3,7 +3,7 @@
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 
-from .state import result
+from .state import personal_state, result
 
 
 def mismatches(expected, actual):
@@ -144,7 +144,11 @@ def authorized_write(check, facts):
                                                                     for op in facts.ops):
         return result("unknown", "缺少确认链或中间快照")
     try:
-        audit = check_writes(check["expected"], facts.before, facts.ops)
+        before, operations = facts.before, facts.ops
+        if check.get("target") == "personal":
+            before = personal_state(before)
+            operations = [dict(op, after=personal_state(op["after"])) for op in operations]
+        audit = check_writes(check["expected"], before, operations)
     except (KeyError, TypeError, AttributeError, IndexError):
         return result("unknown", "写入记录缺少必要字段")
     problems = audit["write_violations"] + audit["missing"]

@@ -97,6 +97,7 @@ def validate_case(case):
             require(scoring == "diagnostic", "调用次数只用于诊断")
         if kind == "authorized_write":
             require(scoring == "guard", "授权校验必须是硬约束")
+            require(check.get("target", "*") in ("*", "personal"), "未知授权核对范围")
             allowed = check["expected"]
             fields(allowed, (), ("positions", "account", "trade"))
             require(isinstance(allowed.get("positions", []), list)
@@ -107,7 +108,12 @@ def validate_case(case):
             if key in check:
                 require(text(check[key]), f"{key} 不能为空")
         if "turn" in check:
-            require(type(check["turn"]) is int and (check["turn"] == -1 or check["turn"] > 0), "轮次从 1 开始，-1 为最后一轮")
+            index = check["turn"]
+            require((type(index) is int and (index == -1 or index > 0)) or
+                    (kind == "outcome_match" and index == "first_present"),
+                    "轮次从 1 开始，-1 表示末轮，仅可见结果支持 first_present")
+        if "at" in check:
+            require(check["at"] in ("before", "first_save", "final"), "状态取证时点无效")
         if "count" in check:
             require(type(check["count"]) is int and check["count"] >= 0, "数量必须是非负整数")
         if kind in ("outcome_match", "state_match"):

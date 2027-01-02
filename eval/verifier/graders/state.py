@@ -27,13 +27,20 @@ def compare(actual, expected, key=""):
     return "pass" if digest(actual) == digest(expected) else "fail"
 
 
+def _field(source, key):
+    """只读结构化路径，缺字段与显式 null 分开处理。"""
+    for name in key.split("."):
+        if not isinstance(source, dict) or name not in source:
+            return MISSING
+        source = source[name]
+    return source
+
+
 def _match(source, spec, ref):
     key = spec["target"]
-    actual = source
-    for name in key.split("."):
-        if not isinstance(actual, dict) or name not in actual:
-            return result("unknown", f"未记录 {key}", ref)
-        actual = actual[name]
+    actual = _field(source, key)
+    if actual is MISSING:
+        return result("unknown", f"未记录 {key}", ref)
     if "where" in spec or "count" in spec:
         if not isinstance(actual, (dict, list)):
             return result("unknown", f"{key} 缺少可核对的记录列表", ref)
@@ -54,9 +61,23 @@ def _match(source, spec, ref):
 
 
 def state_match(check, facts):
+    """默认核对终态。初态或第一次确认后的快照能区分覆盖、合并及先后顺序。"""
+    point = check.get("at", "final")
+    if point == "before":
+        return _match(facts.before, check, "before")
+    if point == "first_save":
+        for i, op in enumerate(facts.ops, 1):
+            if op["path"].endswith("/confirm") and op["status"] == 200 and op["data"].get("status") == "saved":
+                return _match(op.get("after"), check, f"op.{i}")
+        return result("unknown", "缺少首次保存回执")
     if not facts.ops:
         return result("unknown", "没有操作后快照")
     return _match(facts.ops[-1].get("after"), check, f"op.{len(facts.ops)}")
+
+
+def personal_state(snapshot):
+    """公开研究笔记另记指纹，不作为账户、偏好或复盘写入。其余字段全部保留。"""
+    return {k: v for k, v in snapshot.items() if k != "wiki_digest"}
 
 
 def unchanged_state(check, facts):
@@ -66,6 +87,8 @@ def unchanged_state(check, facts):
     def value(snapshot):
         if not isinstance(snapshot, dict):
             return MISSING
+        if name == "personal":
+            return personal_state(snapshot) or MISSING
         return snapshot if name == "*" else snapshot.get(name, MISSING)
 
     start = value(facts.before)
@@ -84,6 +107,14 @@ def unchanged_state(check, facts):
 
 
 def turn_match(check, facts):
+    """首个非空目标按出现顺序挑选，然后才核对内容。后来的正确卡片不能替代首稿。"""
+    if check.get("turn") == "first_present":
+        for i, item in enumerate(facts.turns, 1):
+            source = item["outcome"]
+            value = _field(source, check["target"])
+            if value is not MISSING and value is not None and value not in ([], {}):
+                return _match(source, check, f"turn.{i}")
+        return result("unknown", "未找到可核对的首份材料")
     ref, turn = facts.turn(check.get("turn", -1))
     if not turn:
         return result("unknown", "缺少对应轮次")
@@ -113,19 +144,44 @@ def confirm_sequence(check, facts):
 
 
 def resumed(check, facts):
-    """沿同一父任务和缺项关联，不以文字提到了旧金额代替任务续办。"""
+    """从用户实际收到的续办回复回找确认卡和原任务。资金写入、版本和范围另由授权检查核对。"""
     from ..trace import resume_check
+
+    if not facts.turns or facts.failures:
+        return result("unknown", "缺少对话记录或执行未完成")
+    last = facts.turns[-1]
+    op = facts.refs[last["operation"]]
+    receipt = op["data"]
+    follow = receipt.get("continuation") or {}
+    reply = last["outcome"]
+    if not (op["path"] == "/api/account/confirm" and op["status"] == 200 and receipt.get("status") == "saved"
+            and follow.get("status") == 200 and reply is follow.get("reply")
+            and reply.get("system_action_kind") == "resume_account"):
+        return result("fail", "未收到资金确认后的自动续办", last["operation"])
+    sid = op["input"].get("session")
+    chat = op["input"].get("chat_id")
+    draft = next((t for t in facts.turns[:-1] if t["outcome"]["session"] == sid), None)
+    if not draft or not chat:
+        return result("fail", "确认找不到原草稿", last["operation"])
+    task = draft["outcome"].get("position_task") or {}
+    origin = task.get("session")
+    start = next((t for t in facts.turns[:-1] if t["outcome"]["session"] == origin), None)
+    if not (start and facts.refs[start["operation"]]["input"].get("chat_id") == chat
+            and facts.refs[draft["operation"]]["input"].get("chat_id") == chat
+            and task.get("status") == "waiting_confirmation" and task.get("last_session") == sid
+            and check["expected"]["field"] in (draft["outcome"].get("account_draft") or {}).get("changed_funds", [])
+            and any(s.get("symbol") == check["expected"]["symbol"] for s in task.get("stocks", []))):
+        return result("fail", "确认草稿与原会话、任务或缺项不符", draft["operation"], last["operation"])
     traces = [t["trace"] for t in facts.turns]
-    if not traces or not all(traces):
-        return result("unknown", "缺少任务轨迹")
-    stable = unchanged_state({"target": "*"}, facts)["status"]
+    if any(not t or t.get("accepted_rules") is None for t in traces):
+        return result("unknown", "缺少任务轨迹或交付记录")
     try:
-        audit = resume_check(check["expected"], traces, {"unknown": None, "pass": True, "fail": False}[stable])
-    except KeyError:
+        checks = resume_check(check["expected"], traces, origin)
+    except (KeyError, TypeError):
         return result("unknown", "任务轨迹字段缺失")
-    missing = [k for k, ok in audit["checks"].items() if not ok]
-    return result({"INCOMPLETE": "unknown", "FAIL": "fail", "PASS": "pass"}[audit["status"]],
-                  "、".join(missing) or audit["status"], *(f"turn.{i+1}" for i in range(len(traces))))
+    failures = [reason for reason, ok in checks.items() if not ok]
+    return result("fail" if failures else "pass", "、".join(failures) or "资金确认后沿原任务交付",
+                  start["operation"], draft["operation"], last["operation"])
 
 
 def usage(check, facts):
