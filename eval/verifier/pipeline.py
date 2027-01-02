@@ -22,6 +22,7 @@ class Verifier:
     def verify(self, case, record, *, checks=(), review=None):
         """单题入口。核对版本 → 取证 → 程序检查 → 角色与语义复核 → 汇总。"""
         validate_case(case)
+        require(review is None or (self.judge is None and self.actor_judge is None), "不得用新评语覆盖已有裁定")
         facts = self._evidence(case, record)
         return self._score(case, record, facts, checks, review)
 
@@ -32,7 +33,7 @@ class Verifier:
         chosen = set(checks)
         require(len(checks) == len(chosen) and chosen <= {c["id"] for c in spec}, "检查项重复或未知")
         fingerprint = digest(record)
-        validity, actor, answers = self._review(review, fingerprint, record, spec, facts)
+        error = dict(stage="execution", responses=facts.failures) if facts.failures else None
 
         # 先做确定性核对。局部复验也不能跳过硬约束，输出沿用题面顺序。
         rows, semantic = [], []
@@ -45,39 +46,65 @@ class Verifier:
             if rule.evaluate is None:
                 semantic.append((item, row))
             else:
-                row.update(rule.evaluate(item, facts))
+                try:
+                    row.update(rule.evaluate(item, facts))
+                except Exception as exc:
+                    error = error or dict(stage="verification", kind=type(exc).__name__)
+                    row.update(result("unknown", f"程序检查未完成（{type(exc).__name__}）"))
                 if role == "guard":
                     row.setdefault("violation", row["status"] == "fail")
             rows.append(row)
 
-        # 有硬违规照常计入。无效剧本或未完成的对话不能拿来评价助手语义。
+        # 评语只提供角色与语义裁定。先保留独立的程序结果，错误评语不能覆盖违规。
+        subset = bool(chosen) and len(chosen) < len(spec)
         blocked = ""
         if any(r.get("violation") for r in rows):
             blocked = "存在硬违规，跳过语义裁判"
         elif not complete or not facts.turns:
             blocked = "执行未完成或缺少回答证据"
-        subset = bool(chosen) and len(chosen) < len(spec)
-        if (not blocked and validity == "unreviewed" and self.actor_judge and (semantic or not subset)
-                and case["interaction"]["mode"] != "fixed"):
-            request = dict(materials=facts.materials(actor=True), interaction=case["interaction"])
-            actor = assess(self.actor_judge, request, actor=True)
-            if actor["status"] != "unknown":
-                validity = actor["status"]
-        if semantic:
+
+        validity, actor, answers = record["validity"], None, {}
+        materials = {}
+        try:
+            if review is not None:
+                validity, actor, answers = self._review(review, fingerprint, record, spec, facts)
+            elif (not blocked and validity == "unreviewed" and self.actor_judge and (semantic or not subset)
+                  and case["interaction"]["mode"] != "fixed"):
+                request = dict(materials=facts.materials(actor=True), interaction=case["interaction"])
+                actor = assess(self.actor_judge, request, actor=True)
+                if actor["status"] != "unknown":
+                    validity = actor["status"]
             if not blocked and validity != "valid":
                 blocked = "模拟用户未遵循剧本" if validity == "invalid" else "执行有效性待核"
-            materials = facts.materials()
-            for item, row in semantic:
+            if semantic and not blocked and (answers or self.judge is not None):
+                materials = facts.materials()
+        except Exception as exc:
+            # 评语归属和角色核验是语义评分的前提。拒绝后不改用付费模型重判。
+            error = error or self._rating_error(exc, review)
+            blocked = blocked or ("评语与答卷不匹配或格式无效" if review is not None else "角色或评审材料待核")
+
+        for item, row in semantic:
+            try:
                 self._semantic(item, row, materials, answers, blocked)
+            except Exception as exc:
+                # 只记录异常类型，避免把第三方报错中的请求内容写进评分报告。
+                error = error or self._rating_error(exc, review)
+                reason = "导入评语无效" if review is not None else "裁判未完成或返回无效"
+                row.update(method="pending", **result("unknown", f"{reason}（{type(exc).__name__}）"))
 
         pending = [row["id"] for _, row in semantic if row["status"] == "unknown"]
         report = dict(id=case["id"], run_id=record["run_id"], record_sha256=fingerprint,
                       status=self.aggregate(rows, complete, validity, subset), validity=validity,
                       actor_review=actor, complete=complete, subset=subset, checks=rows,
                       pending_reviews=pending)
-        if facts.failures:
-            report["error"] = dict(stage="execution", responses=facts.failures)
+        if error:
+            report["error"] = error
         return report
+
+    @staticmethod
+    def _rating_error(exc, review):
+        """汇总保留首个异常，具体未完成的判据仍可从 checks 逐项定位。"""
+        return dict(stage="review" if review is not None else "verification", kind=type(exc).__name__)
 
     @staticmethod
     def _unscored(key, stage, exc):
@@ -160,12 +187,10 @@ class Verifier:
                 "运行记录与题面版本不匹配")
         return facts
 
-    def _review(self, review, fingerprint, record, spec, facts):
-        """历史裁定严格绑定记录；已知有效性不可被覆盖。"""
+    @staticmethod
+    def _review(review, fingerprint, record, spec, facts):
+        """核对评语归属和角色。各条回答的评语在对应检查项内分别校验。"""
         validity, actor = record["validity"], None
-        if review is None:
-            return validity, actor, {}
-        require(self.judge is None and self.actor_judge is None, "不得用新评语覆盖已有裁定")
         fields(review, ("record_sha256", "answers"), ("validity", "reason", "actor_review"))
         require(review["record_sha256"] == fingerprint, "评语与运行记录不匹配")
         answers = review["answers"]
@@ -178,19 +203,25 @@ class Verifier:
             if actor["status"] != "unknown":
                 validity = actor["status"]
         elif "validity" in review:
-            require(validity == "unreviewed" and review["validity"] in ("valid", "invalid")
-                    and text(review.get("reason")), "执行有效性缺依据或覆盖了已知状态")
-            validity = review["validity"]
+            require(validity == "unreviewed", "不能覆盖已知的执行有效性")
+            if review["validity"] != "unreviewed":
+                require(review["validity"] in ("valid", "invalid") and text(review.get("reason")),
+                        "执行有效性缺依据")
+                validity = review["validity"]
         return validity, actor, answers
 
     def _semantic(self, item, row, materials, answers, blocked):
         """同一语义项只选一个来源，裁判没有有效回执时保留待核。"""
         if not blocked and self.judge is not None:
-            row["method"] = "judge"
-            row.update(assess(self.judge, dict(rubric=item["rubric"], materials=materials)))
+            decision = assess(self.judge, dict(rubric=item["rubric"], materials=materials))
+            row.update(method="judge", **decision)
         elif not blocked and item["id"] in answers:
-            row["method"] = "review"
-            row.update(judgment(answers[item["id"]], materials))
+            answer = answers[item["id"]]
+            # 人工模板中的空白行只表示尚未填写，已填的其他行仍须逐条校验。
+            if answer == {"status": "unknown", "reason": "", "refs": []}:
+                row.update(method="pending", **result("unknown", "待语义复核"))
+                return
+            row.update(method="review", **judgment(answer, materials))
         else:
             row["method"] = "pending"
             row.update(result("unknown", blocked or "待语义复核"))
